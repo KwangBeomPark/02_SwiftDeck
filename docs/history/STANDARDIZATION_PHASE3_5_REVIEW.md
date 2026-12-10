@@ -10,7 +10,7 @@
 - `AtomicSettings.ahk`는 형제 임시 파일 쓰기·검증·flush 후 ReplaceFileW/MoveFileExW로 반영합니다. 직접 쓰기 fallback은 없으며 일반 저장은 예외, 기존 SafeWriteLocalSetting 계약은 false로 실패를 전달합니다.
 - **Backup Saved**에는 config.ini를 포함한 다섯 INI가 포함됩니다. 네 INI만 있는 구버전 UI 백업은 일반 단축키를 config.ini로 복원합니다. 초기 기본값·Factory Reset은 명시적 기본 단축키를 기록합니다.
 - UI Restore는 변경 전 사본을 모두 검증한 뒤 파일을 원자 교체합니다. 복구가 실패하면 성공했다고 안내하지 않으며 사본 폴더를 보존합니다. 원래 없던 파일은 복구 때 없던 상태로 되돌립니다.
-- 업데이트 창의 과거 Roaming 저장 위치 안내를 현재 UserSetting 안내로 고쳤습니다. 공개 구조는 [CODE_MAP](CODE_MAP.md), 전체 ZIP 백업은 [USER_DATA](USER_DATA.md)와 [관리 도구](../scripts/Manage-UserData.ps1)를 사용합니다.
+- 업데이트 창의 과거 Roaming 저장 위치 안내를 현재 UserSetting 안내로 고쳤습니다. 공개 구조는 [CODE_MAP](../CODE_MAP.md), 전체 ZIP 백업은 [USER_DATA](../USER_DATA.md)와 [관리 도구](../../scripts/Manage-UserData.ps1)를 사용합니다.
 
 ## 실행한 검증
 

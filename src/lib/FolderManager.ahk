@@ -22,7 +22,7 @@ class FolderManager {
         return ConfigReadForSave("Folders", ConfigReadFolderItems)
     }
 
-    __New(parentGui := "") {
+    __New(parentGui) {
         ; readOk: the list came from a strict read, so saving it is safe.
         ; lastGood: the list as last known to be on disk.
         this.readOk := false
@@ -34,28 +34,18 @@ class FolderManager {
         this.isEditingPopup := false
         try this.TakeDiskData(FolderManager.ReadDiskData())
         this.parentGui := parentGui
-        if (parentGui)
-            this.BuildUI(parentGui)
-    }
-
-    Show() {
-        if (!this.parentGui) {
-            this.rGui := Gui("+AlwaysOnTop -MaximizeBox", "Folder Manager")
-            EnableDarkMode(this.rGui)
-            this.BuildUI(this.rGui)
-            ShowCenteredOnMouse(this.rGui, "AutoSize")
-        }
+        this.BuildUI(parentGui)
     }
 
     BuildUI(guiObj) {
         this.mainHwnd := guiObj.Hwnd
-        startX := this.parentGui ? 35 : 25
-        startY := this.parentGui ? 110 : 80
-        listHeight := this.parentGui ? 290 : 345
-        moveUpOffset := this.parentGui ? 240 : 290
-        moveDownOffset := this.parentGui ? 280 : 330
-        autoSaveOffset := this.parentGui ? 355 : 390
-        hintOffset := this.parentGui ? 325 : 435
+        startX := 35
+        startY := 110
+        listHeight := 290
+        moveUpOffset := 240
+        moveDownOffset := 280
+        autoSaveOffset := 355
+        hintOffset := 325
         guiObj.SetFont("s10", "Segoe UI")
 
         guiObj.Add("Text", "x" . startX . " y" . startY . " w400", "Saved Folders:")
@@ -89,11 +79,6 @@ class FolderManager {
             "💡 Press " . FormatHotkeyDisplay(settings.MainHotkey) . " anywhere to open the folder menu.")
         guiObj.Add("Text", "x" . startX . " y" . (startY + autoSaveOffset) . " w405 Center", "✓ Changes are saved and applied immediately.")
         guiObj.SetFont("s10 c" . THEME_TEXT . " norm", "Segoe UI")
-
-        if (!this.parentGui) {
-            btnClose := guiObj.Add("Button", "x" . (startX + 310) . " y" . (startY + 465) . " w95 h35", "Close")
-            btnClose.OnEvent("Click", (*) => guiObj.Destroy())
-        }
 
         this.btnAdd := btnAddDir
         this.selectionButtons := [btnEdit, btnDel, btnUp, btnDown]
@@ -232,16 +217,25 @@ class FolderManager {
             return
         }
 
+        if (this.isEditingPopup)
+            return
         this.isEditingPopup := true
-        WinSetEnabled(0, this.mainHwnd)
-        popup := Gui("+AlwaysOnTop +Owner" . this.mainHwnd . " -MinimizeBox -MaximizeBox", "Edit Folder")
-
+        popup := ""
+        locked := false
         CleanUpAndClose() {
             this.isEditingPopup := false
-            WinSetEnabled(1, this.mainHwnd)
-            WinActivate(this.mainHwnd)
-            popup.Destroy()
+            if (locked) {
+                locked := false
+                PopupUnlockOwner(this.mainHwnd)
+            }
+            if (popup != "") {
+                try popup.Destroy()
+                popup := ""
+            }
         }
+        try {
+        locked := PopupLockOwner(this.mainHwnd)
+        popup := Gui("+AlwaysOnTop +Owner" . this.mainHwnd . " -MinimizeBox -MaximizeBox", "Edit Folder")
         popup.OnEvent("Close", (*) => CleanUpAndClose())
         popup.BackColor := "FFFFFF"
         popup.SetFont("s10 cBlack", "Segoe UI")
@@ -298,30 +292,24 @@ class FolderManager {
         }
 
         ShowCenteredOnMouse(popup, "w430 h250")
+        } catch Error as err {
+            CleanUpAndClose()
+            throw err
+        }
     }
 
     AddFolder() {
         ; Temporarily disable AlwaysOnTop of parentGui / main window & set dialog ownership
-        if (this.parentGui) {
-            this.parentGui.Opt("-AlwaysOnTop +OwnDialogs")
-            WinSetAlwaysOnTop(0, this.mainHwnd)
-        } else if (this.rGui) {
-            this.rGui.Opt("-AlwaysOnTop +OwnDialogs")
-            WinSetAlwaysOnTop(0, this.rGui.Hwnd)
-        }
+        this.parentGui.Opt("-AlwaysOnTop +OwnDialogs")
+        WinSetAlwaysOnTop(0, this.mainHwnd)
 
         ; 3 = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE
         selectedDir := DirSelect("*" . A_MyDocuments, 3, "Select a folder to add to Favorites")
 
         if (selectedDir == "") {
             ; Restore AlwaysOnTop before returning
-            if (this.parentGui) {
-                this.parentGui.Opt("+AlwaysOnTop")
-                WinSetAlwaysOnTop(1, this.mainHwnd)
-            } else if (this.rGui) {
-                this.rGui.Opt("+AlwaysOnTop")
-                WinSetAlwaysOnTop(1, this.rGui.Hwnd)
-            }
+            this.parentGui.Opt("+AlwaysOnTop")
+            WinSetAlwaysOnTop(1, this.mainHwnd)
             return
         }
 
@@ -333,13 +321,8 @@ class FolderManager {
             "Add Folder", "w350 h150", defaultName)
 
         ; Restore AlwaysOnTop
-        if (this.parentGui) {
-            this.parentGui.Opt("+AlwaysOnTop")
-            WinSetAlwaysOnTop(1, this.mainHwnd)
-        } else if (this.rGui) {
-            this.rGui.Opt("+AlwaysOnTop")
-            WinSetAlwaysOnTop(1, this.rGui.Hwnd)
-        }
+        this.parentGui.Opt("+AlwaysOnTop")
+        WinSetAlwaysOnTop(1, this.mainHwnd)
 
         if (ib.Result != "OK" || Trim(ib.Value) == "")
             return
@@ -359,7 +342,6 @@ class FolderManager {
     }
 
     SaveSettings(showFeedback := true) {
-        global g_FolderMenuCache, g_FolderProbeFailures
         ; saveConflict: the last save was refused because the file changed.
         this.saveConflict := false
         if !this.readOk {
@@ -398,10 +380,8 @@ class FolderManager {
         try this.orderedItems := ConfigReadParsed(Map("Folders", written.Parsed), ConfigReadFolderItems)
         this.lastGood := ConfigCloneData(this.orderedItems)
         this.diskFingerprint := written.Fingerprint
-        if IsSet(g_FolderMenuCache) && (g_FolderMenuCache is Map)
-            g_FolderMenuCache.Clear()
-        if IsSet(g_FolderProbeFailures) && (g_FolderProbeFailures is Map)
-            g_FolderProbeFailures.Clear()
+        if IsSet(FolderMenuInvalidateCache)
+            FolderMenuInvalidateCache()
         if showFeedback
             this.ShowAutoSaveFeedback()
         return true

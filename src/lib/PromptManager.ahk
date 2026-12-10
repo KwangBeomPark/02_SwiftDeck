@@ -1,5 +1,6 @@
 #Requires AutoHotkey v2.0
 #Include Config.ahk
+#Include PromptRuntime.ahk
 #Include Theme.ahk
 #Include Utils.ahk
 #Include Migration.ahk
@@ -11,99 +12,7 @@
 ; Author: KBPark
 ; =================================================================================
 class PromptManager {
-    static selectedIndex := 0
-    static dataGroup := []
-
-    ; ==========================================
-    ; --- 1. Execution Engine (Static) ---
-    ; ==========================================
-    static ProcessQuickPrompt(groupNum) {
-        if PromptSequenceBusy()
-            return
-        PromptManager.selectedIndex := 0
-        PromptManager.dataGroup := ConfigReadPromptItems(groupNum)
-        tapKey := GetPromptTapKey(A_ThisHotkey)
-
-        if !ConfigExists("Prompts")
-            return
-
-        slotName := ConfigReadPromptSlotNames()[groupNum]
-        if (PromptManager.dataGroup.Length = 0) {
-            ; The rest of the UI is English; this one string was bilingual.
-            ToolTip("⚠️ Quick Prompt slot " . groupNum . (slotName != "" ? " (" . slotName . ")" : "")
-                . " is empty`nAdd prompts in App Settings → Prompts")
-            SetTimer(() => ToolTip(), -1000)
-            return
-        }
-
-        PromptManager.dataGroup.Push({
-            fontSize: 11,
-            fontColor: "black",
-            label: "Nothing",
-            msg: ""
-        })
-
-        hkDisplay := FormatHotkeyDisplay(A_ThisHotkey) . (slotName != "" ? " · " . slotName : "")
-        total := PromptManager.dataGroup.Length
-
-        while PromptHotkeyModifierPressed(A_ThisHotkey) {
-            if GetKeyState("Escape", "P") {
-                PromptManager.selectedIndex := 0
-                ShowFeedbackToolTip("🚫 Prompt cancelled", 1000)
-                return
-            }
-            if GetKeyState(tapKey, "P") {
-                PromptManager.selectedIndex := (PromptManager.selectedIndex < PromptManager.dataGroup.Length) ? PromptManager.selectedIndex + 1 :
-                    1
-                sel := PromptManager.selectedIndex
-                ; Show the hotkey, slot name and position (e.g. "Win+Numpad1 · Outlook (2/5)") above the title.
-                ToolTip(hkDisplay . " (" . sel . "/" . total . ")`n" . PromptManager.dataGroup[sel].label)
-                Sleep(200)
-            } else {
-                Sleep(10)
-            }
-        }
-
-        Sleep(100)
-
-        if (PromptManager.selectedIndex > 0) {
-            SetTimer(() => PromptManager.ExecutePrompt(), -1)
-        }
-        return
-    }
-
-    static ExecutePrompt() {
-        if PromptSequenceBusy()
-            return
-        if (PromptManager.selectedIndex > 0 && PromptManager.selectedIndex <= PromptManager.dataGroup.Length && PromptManager.dataGroup[
-            PromptManager.selectedIndex].msg != "") {
-            msg := PromptManager.dataGroup[PromptManager.selectedIndex].msg
-            if (HasSpecialKeys(msg)) {
-                ExecutePromptSequence(msg)
-            } else {
-                expanded := ExpandPromptDynamicTokens(msg, GetUserClipboardText())
-                if (expanded == "") {
-                    ShowFeedbackToolTip("ℹ️ Nothing to paste (clipboard has no text)", 1500)
-                    return
-                }
-                ; Return without clearing the tooltip on failure: PastePromptText
-                ; has just shown the "clipboard is busy" warning, and the
-                ; ToolTip() below would wipe it in the same tick.
-                if !PastePromptText(expanded,
-                    PromptManager.dataGroup[PromptManager.selectedIndex].fontColor,
-                    PromptManager.dataGroup[PromptManager.selectedIndex].fontSize)
-                    return
-            }
-        }
-        ToolTip()
-        return
-    }
-
-    ; ==========================================
-    ; --- 2. GUI Manager (Instance) ---
-    ; ==========================================
-    __New(parentGui := "") {
-        this.parentGui := parentGui
+    __New(parentGui) {
         this.isEditingPopup := false
         ; readOk: the list came from a strict read, so saving it is safe.
         ; lastGood: the list as last known to be on disk, put back when a save
@@ -119,8 +28,7 @@ class PromptManager {
         try this.TakeDiskData(PromptManager.ReadDiskData())
         if !IsObject(this.slotNames)
             this.slotNames := ConfigReadPromptSlotNames()
-        if (parentGui)
-            this.BuildUI(parentGui)
+        this.BuildUI(parentGui)
     }
 
     ; { Data: { Prompts, Names, Encoding }, Fingerprint } from one strict read.
@@ -142,28 +50,17 @@ class PromptManager {
         this.readOk := true
     }
 
-    Show() {
-        if (!this.parentGui) {
-            this.hGui := Gui("+AlwaysOnTop", "Quick Prompts Manager")
-            EnableDarkMode(this.hGui)
-            this.BuildUI(this.hGui)
-            ShowCenteredOnMouse(this.hGui, "w460 h555")
-        }
-    }
-
     BuildUI(guiObj) {
         ; Dashboard tabs share x35 and a button column at x+310, so switching
         ; tabs does not shift the layout sideways.
-        startX := this.parentGui ? 35 : 30
-        startY := this.parentGui ? 110 : 20
-        listHeight := this.parentGui ? 165 : 210
-        previewLabelOffset := this.parentGui ? 230 : 275
-        previewEditOffset := this.parentGui ? 250 : 295
-        previewHeight := this.parentGui ? 95 : 105
-        autoSaveOffset := this.parentGui ? 355 : 415
+        startX := 35
+        startY := 110
+        listHeight := 165
+        previewLabelOffset := 230
+        previewEditOffset := 250
+        previewHeight := 95
+        autoSaveOffset := 355
         this.mainHwnd := guiObj.Hwnd
-        if (!this.parentGui)
-            guiObj.OnEvent("Close", (*) => guiObj.Destroy())
 
         settings := ConfigGetFallbackAppSettings()
         try settings := ConfigReadAppSettings()
@@ -212,11 +109,6 @@ class PromptManager {
         btnDown := guiObj.Add("Button", "x" . (startX + 310) . " y" . (startY + 215) . " w95 h35", "▼ Down")
         guiObj.SetFont("s10 c" . THEME_TEXT . " norm", "Segoe UI")
 
-        if (!this.parentGui) {
-            btnClose := guiObj.Add("Button", "x" . (startX + 310) . " y" . (startY + 455) . " w95 h35", "Close")
-            btnClose.OnEvent("Click", (*) => guiObj.Destroy())
-        }
-
         this.btnAdd := btnNew
         this.selectionButtons := [btnEdit, btnDel, btnUp, btnDown]
         this.ddlNumpad.OnEvent("Change", (*) => this.RefreshList(0))
@@ -236,16 +128,25 @@ class PromptManager {
     }
 
     ShowEditPopup(isEdit := false, editIdx := 0) {
+        if (this.isEditingPopup)
+            return
         this.isEditingPopup := true
-        WinSetEnabled(0, this.mainHwnd)
-        popup := Gui("+AlwaysOnTop +Owner" . this.mainHwnd . " -MinimizeBox -MaximizeBox", isEdit ? "Edit Prompt" : "Add Prompt")
-
+        popup := ""
+        locked := false
         CleanUpAndClose() {
             this.isEditingPopup := false
-            WinSetEnabled(1, this.mainHwnd)
-            WinActivate(this.mainHwnd)
-            popup.Destroy()
+            if (locked) {
+                locked := false
+                PopupUnlockOwner(this.mainHwnd)
+            }
+            if (popup != "") {
+                try popup.Destroy()
+                popup := ""
+            }
         }
+        try {
+        locked := PopupLockOwner(this.mainHwnd)
+        popup := Gui("+AlwaysOnTop +Owner" . this.mainHwnd . " -MinimizeBox -MaximizeBox", isEdit ? "Edit Prompt" : "Add Prompt")
         popup.OnEvent("Close", (*) => CleanUpAndClose())
         popup.BackColor := "FFFFFF"
         popup.SetFont("s10 cBlack", "Segoe UI")
@@ -470,6 +371,10 @@ class PromptManager {
         }
 
         ShowCenteredOnMouse(popup, "w430 h280")
+        } catch Error as err {
+            CleanUpAndClose()
+            throw err
+        }
     }
 
     EditSelectedItem() {
@@ -697,208 +602,4 @@ class PromptManager {
     ShowAutoSaveFeedback(message := "✅ Saved and applied") {
         ShowFeedbackToolTip(message)
     }
-}
-
-GetPromptTapKey(hotkeyText) {
-    baseKey := hotkeyText
-    while (baseKey != "") {
-        firstChar := SubStr(baseKey, 1, 1)
-        if InStr("^+#!", firstChar)
-            baseKey := SubStr(baseKey, 2)
-        else
-            break
-    }
-    return baseKey
-}
-
-PromptHotkeyModifierPressed(hotkeyText) {
-    pressed := false
-    if InStr(hotkeyText, "^")
-        pressed := pressed || GetKeyState("LCtrl", "P") || GetKeyState("RCtrl", "P")
-    if InStr(hotkeyText, "+")
-        pressed := pressed || GetKeyState("LShift", "P") || GetKeyState("RShift", "P")
-    if InStr(hotkeyText, "#")
-        pressed := pressed || GetKeyState("LWin", "P") || GetKeyState("RWin", "P")
-    if InStr(hotkeyText, "!")
-        pressed := pressed || GetKeyState("LAlt", "P") || GetKeyState("RAlt", "P")
-    return pressed
-}
-
-; =================================================================================
-; --- Prompt Sequence Execution Engine ---
-; =================================================================================
-
-HasSpecialKeys(msg) {
-    return RegExMatch(StripPromptDynamicTokens(msg), "\{[^}]+\}") > 0
-}
-
-; True while a prompt sequence runs. Its {Wait} and key delays let a second
-; prompt start in the middle: that prompt's text landed between the first
-; one's fragments, the first one's remaining keys ({Enter}) then acted on the
-; mix, and the clipboard kept the second prompt instead of the user's copy.
-; Every prompt entry point is refused meanwhile, rather than queued: a queued
-; prompt would paste later into whatever window has the focus by then.
-global g_promptSequenceRunning := false
-
-; Returns true, and says why nothing happens, while a prompt sequence runs.
-PromptSequenceBusy() {
-    global g_promptSequenceRunning
-    if !g_promptSequenceRunning
-        return false
-    ShowFeedbackToolTip("⏳ A prompt is still running — try again when it finishes", 1500)
-    return true
-}
-
-ExecutePromptSequence(msg) {
-    global g_promptSequenceRunning
-    if PromptSequenceBusy()
-        return
-    g_promptSequenceRunning := true
-    try RunPromptSequence(msg)
-    finally g_promptSequenceRunning := false
-}
-
-RunPromptSequence(msg) {
-    static DEFAULT_KEY_DELAY := 50
-    static PASTE_DELAY := 100
-    static ACTION_TAG_PATTERN := "i)\{(?!Clipboard\}|Date\}|Time\})[^}]+\}"
-
-    snapshot := SnapshotUserClipboard()
-    liveClipText := GetUserClipboardText()
-    lastPasted := ""
-    ; Clipboard sequence number right after this sequence's last write.
-    lastWriteSeq := 0
-    ; The sequence number when this sequence last looked at the clipboard.
-    seenSeq := GetClipboardSequenceNumber()
-    pendingCopyCheck := false
-    seqBeforeCopy := 0
-    pos := 1
-    msgLen := StrLen(msg)
-
-    RefreshClipboardAfterCopyTag() {
-        if (!pendingCopyCheck)
-            return
-        loop 10 {
-            if (GetClipboardSequenceNumber() != seqBeforeCopy)
-                break
-            Sleep(25)
-        }
-        if (GetClipboardSequenceNumber() != seqBeforeCopy) {
-            liveClipText := GetCurrentClipboardText()
-            freshSnapshot := CaptureClipboardSnapshot()
-            if (freshSnapshot.HasSaved)
-                snapshot := freshSnapshot
-        }
-        pendingCopyCheck := false
-    }
-
-    ; A copy made while the sequence runs, typically by the user during a
-    ; {Wait}, is what must be kept: the next fragment would overwrite it and
-    ; the restore afterwards would bring back the older snapshot. Any change
-    ; counts, the same rule the restore timer applies: a copy of the same text
-    ; in another format cannot be told apart from our own fragment by its text.
-    KeepNewerClipboard() {
-        nowSeq := GetClipboardSequenceNumber()
-        if (seenSeq == 0 || nowSeq == seenSeq)
-            return
-        seenSeq := nowSeq
-        liveClipText := GetCurrentClipboardText()
-        freshSnapshot := CaptureClipboardSnapshot()
-        if (freshSnapshot.HasSaved)
-            snapshot := freshSnapshot
-    }
-
-    while (pos <= msgLen) {
-        if (RegExMatch(msg, ACTION_TAG_PATTERN, &m, pos) && m.Pos == pos) {
-            tagContent := SubStr(m[0], 2, StrLen(m[0]) - 2)
-
-            if (RegExMatch(tagContent, "i)^Wait:(\d+)$", &wm)) {
-                Sleep(Integer(wm[1]))
-                if (pendingCopyCheck && GetClipboardSequenceNumber() != seqBeforeCopy) {
-                    liveClipText := GetCurrentClipboardText()
-                    freshSnapshot := CaptureClipboardSnapshot()
-                    if (freshSnapshot.HasSaved)
-                        snapshot := freshSnapshot
-                    pendingCopyCheck := false
-                }
-            } else if (RegExMatch(tagContent, "i)^(Ctrl|Alt|Shift|Win)\+")) {
-                isCopyTag := RegExMatch(tagContent, "i)^Ctrl\+(c|x)$") > 0
-                if (isCopyTag)
-                    seqBeforeCopy := GetClipboardSequenceNumber()
-                Send(_ConvertComboKey(tagContent))
-                Sleep(DEFAULT_KEY_DELAY)
-                if (isCopyTag)
-                    pendingCopyCheck := true
-            } else {
-                Send("{" . tagContent . "}")
-                Sleep(DEFAULT_KEY_DELAY)
-            }
-            pos := m.Pos + m.Len
-        } else {
-            nextTag := RegExMatch(msg, ACTION_TAG_PATTERN, &nm, pos)
-            if (nextTag > 0) {
-                plainText := SubStr(msg, pos, nextTag - pos)
-                pos := nextTag
-            } else {
-                plainText := SubStr(msg, pos)
-                pos := msgLen + 1
-            }
-            if (plainText != "") {
-                if (pendingCopyCheck)
-                    RefreshClipboardAfterCopyTag()
-                KeepNewerClipboard()
-                expandedPlain := ExpandPromptDynamicTokens(plainText, liveClipText)
-                if (expandedPlain != "") {
-                    PausePendingClipboardRestore()
-                    ; Same guarded write the plain paste path uses. A raw
-                    ; "A_Clipboard :=" throws while a clipboard manager, RDP session
-                    ; or Office has the clipboard open, and here that would surface
-                    ; halfway through a key sequence, with part of it already sent.
-                    if !TrySetPromptClipboard(expandedPlain) {
-                        if (lastPasted != "")
-                            ScheduleClipboardRestore(snapshot, lastPasted, 3000, lastWriteSeq)
-                        else
-                            ReschedulePendingClipboardRestore(3000)
-                        ReportClipboardBusy()
-                        return
-                    }
-                    lastWriteSeq := GetClipboardSequenceNumber()
-                    seenSeq := lastWriteSeq
-                    lastPasted := expandedPlain
-                    ClipWait(1)
-                    Send("^v")
-                    Sleep(PASTE_DELAY)
-                }
-            }
-        }
-    }
-
-    if (lastPasted != "")
-        ScheduleClipboardRestore(snapshot, lastPasted, 3000, lastWriteSeq)
-}
-
-_ConvertComboKey(tagContent) {
-    parts := StrSplit(tagContent, "+")
-    modStr := ""
-    keyPart := ""
-
-    for i, part in parts {
-        p := Trim(part)
-        if (i < parts.Length) {
-            switch StrLower(p) {
-                case "ctrl":  modStr .= "^"
-                case "alt":   modStr .= "!"
-                case "shift": modStr .= "+"
-                case "win":   modStr .= "#"
-                default:      keyPart .= p . "+"
-            }
-        } else {
-            keyPart .= p
-        }
-    }
-
-    if (StrLen(keyPart) > 1)
-        keyPart := "{" . keyPart . "}"
-
-    return modStr . keyPart
 }

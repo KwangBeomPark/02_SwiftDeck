@@ -46,6 +46,14 @@ RecordFolderProbeResult(rootPath, reachable) {
     }
 }
 
+FolderMenuInvalidateCache() {
+    global g_FolderMenuCache, g_FolderProbeFailures
+    if (g_FolderMenuCache is Map)
+        g_FolderMenuCache.Clear()
+    if (g_FolderProbeFailures is Map)
+        g_FolderProbeFailures.Clear()
+}
+
 ShowFavoritesMenu() {
     if !ConfigExists("Folders") {
         MsgBox("⚠️ Cannot find the setting file.", "Error", 262160)

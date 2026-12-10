@@ -23,26 +23,14 @@ class PreferencesManager {
         ]
     }
 
-    __New(parentGui := "") {
-        this.parentGui := parentGui
+    __New(parentGui) {
         this.dirtyState := false
-        if (parentGui)
-            this.BuildUI(parentGui)
-    }
-
-    Show() {
-        if (!this.parentGui) {
-            this.pGui := Gui("+AlwaysOnTop", "🔧 Preferences")
-            ApplyTheme(this.pGui, "Preferences", "Configure basic app settings and hotkeys.")
-            this.BuildUI(this.pGui)
-            ShowCenteredOnMouse(this.pGui, "AutoSize")
-        }
+        this.BuildUI(parentGui)
     }
 
     BuildUI(guiObj) {
-        ; Standalone window starts lower (header takes space)
-        startX := this.parentGui ? 35 : 25
-        startY := this.parentGui ? 110 : 80
+        startX := 35
+        startY := 110
 
         guiObj.SetFont("s10 c" . THEME_TEXT, "Segoe UI")
 
@@ -246,8 +234,7 @@ class PreferencesManager {
     }
 
     HasPendingDashboardChanges() {
-        return this.parentGui
-            && DashboardManager.instance
+        return DashboardManager.instance
             && DashboardManager.instance.HasUnsavedChanges()
     }
 
@@ -263,7 +250,7 @@ class PreferencesManager {
     }
 
     OnFactoryReset(*) {
-        if (this.parentGui && DashboardManager.instance)
+        if (DashboardManager.instance)
             DashboardManager.instance.RequestResetToDefaults("All")
         else
             ResetToDefaults("All")
@@ -413,8 +400,6 @@ class PreferencesManager {
         ConfigWriteAppSettings(newHotkey, newModVal, newUseNumpad, emojiRow.Hotkey, exitRow.Hotkey)
         this.MarkClean()
 
-        if (!this.parentGui)
-            this.pGui.Destroy()
         if (showFeedback)
             MsgBox("✅ Settings saved successfully! The app will now reload.", "Success", 262208)
         if (reloadAfterSave)

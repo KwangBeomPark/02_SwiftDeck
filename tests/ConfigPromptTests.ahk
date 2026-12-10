@@ -5,27 +5,14 @@
 
 global g_out := A_Temp . "\swiftdeck-prompt-tests.txt"
 global g_failures := 0
-global g_targetFolder := A_Temp . "\swiftdeck-prompt-tests-" . DllCall("GetCurrentProcessId") . "-" . A_TickCount . "\"
-global g_fileName_Folder := "App02_01FavFolderSetting_v2_DoNotDelete.ini"
-global g_fileName_Hotkey := "App02_02HotkeySetting_v2_DoNotDelete.ini"
-global g_fileName_Hotstring := "App02_03HotstringSetting_DoNotDelete.ini"
-global g_fileName_KeyRemap := "App02_04KeyRemap_DoNotDelete.ini"
-global g_filePath_Folder := g_targetFolder . g_fileName_Folder
-global g_filePath_Hotkey := g_targetFolder . g_fileName_Hotkey
-global g_filePath_Hotstring := g_targetFolder . g_fileName_Hotstring
-global g_filePath_KeyRemap := g_targetFolder . g_fileName_KeyRemap
-global g_registeredHotstrings := []
-global g_registeredKeyRemaps := Map()
-global g_appVersion := "pe"
 
 OnError(Report)
-SetTimer(Run_, -200)
 
 #Include ..\src\lib\Config.ahk
 #Include _FixtureIsolation.ahk
-global CONFIG_DIR := RTrim(g_targetFolder, "\")
-global CONFIG_FILE := g_targetFolder . "config.ini"
-global REG_PATH := "HKCU\Software\SwiftDeck-Tests-NoUserSettings\" . DllCall("GetCurrentProcessId")
+#Include _TestEnv.ahk
+TestInitSettingsEnv("pe")
+SetTimer(Run_, -200)
 
 Log(line) {
     FileAppend(line . "`n", g_out, "UTF-8")

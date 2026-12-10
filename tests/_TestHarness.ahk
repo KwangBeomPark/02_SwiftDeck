@@ -1,5 +1,6 @@
 ﻿#Requires AutoHotkey v2.0
 #Include _FixtureIsolation.ahk
+#Include _TestEnv.ahk
 #Warn All, Off
 ; Shared harness for the *Tests.ahk scripts.
 ;

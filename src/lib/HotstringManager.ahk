@@ -12,8 +12,7 @@
 ; Author: KBPark
 ; =================================================================================
 class HotstringManager {
-    __New(parentGui := "") {
-        this.parentGui := parentGui
+    __New(parentGui) {
         this.applyWarning := ""
         ; readOk: the groups came from a strict read, so saving them is safe.
         ; lastGood: the groups as last known to be on disk.
@@ -26,8 +25,7 @@ class HotstringManager {
         ; refers to; the save it makes is then checked against the old read.
         this.isEditingPopup := false
         try this.TakeDiskData(HotstringManager.ReadDiskData())
-        if (parentGui)
-            this.BuildUI(parentGui)
+        this.BuildUI(parentGui)
     }
 
     ; Strict, for the settings tab: see PromptManager.ReadDiskData.
@@ -51,26 +49,15 @@ class HotstringManager {
         this.groupOrder := ConfigCloneData(this.lastGood.GroupOrder)
     }
 
-    Show() {
-        if (!this.parentGui) {
-            this.hsGui := Gui("+AlwaysOnTop", "HotStrings Manager")
-            EnableDarkMode(this.hsGui)
-            this.BuildUI(this.hsGui)
-            ShowCenteredOnMouse(this.hsGui, "w430 h520")
-        }
-    }
-
     BuildUI(guiObj) {
         ; Same x35 origin as the other dashboard tabs (see PromptManager).
-        startX := this.parentGui ? 35 : 30
-        startY := this.parentGui ? 110 : 20
-        listHeight := this.parentGui ? 270 : 345
-        moveUpOffset := this.parentGui ? 270 : 300
-        moveDownOffset := this.parentGui ? 310 : 340
-        autoSaveOffset := this.parentGui ? 355 : 435
+        startX := 35
+        startY := 110
+        listHeight := 270
+        moveUpOffset := 270
+        moveDownOffset := 310
+        autoSaveOffset := 355
         this.mainHwnd := guiObj.Hwnd
-        if (!this.parentGui)
-            guiObj.OnEvent("Close", (*) => guiObj.Destroy())
 
         ; Group Name row — clean layout with single Manage button
         guiObj.Add("Text", "x" . startX . " y" . startY . " w100", "① Select Group:")
@@ -106,11 +93,6 @@ class HotstringManager {
         btnDown := guiObj.Add("Button", "x" . (startX + 310) . " y" . (startY + moveDownOffset) . " w95 h35", "▼ Down")
         guiObj.SetFont("s10 c" . THEME_TEXT . " norm", "Segoe UI")
 
-        if (!this.parentGui) {
-            btnClose := guiObj.Add("Button", "x" . (startX + 310) . " y" . (startY + 475) . " w95 h35", "Close")
-            btnClose.OnEvent("Click", (*) => guiObj.Destroy())
-        }
-
         this.btnAdd := btnAdd
         this.selectionButtons := [btnEdit, btnDel, btnUp, btnDown]
 
@@ -137,16 +119,25 @@ class HotstringManager {
     ; Group Manager Popup — Add, Rename, Delete, Reorder groups in one place
     ; =========================================================================
     ShowGroupManagerPopup() {
+        if (this.isEditingPopup)
+            return
         this.isEditingPopup := true
-        WinSetEnabled(0, this.mainHwnd)
-        popup := Gui("+AlwaysOnTop +Owner" . this.mainHwnd . " -MinimizeBox -MaximizeBox", "Manage Groups")
-
+        popup := ""
+        locked := false
         CleanUpAndClose() {
             this.isEditingPopup := false
-            WinSetEnabled(1, this.mainHwnd)
-            WinActivate(this.mainHwnd)
-            popup.Destroy()
+            if (locked) {
+                locked := false
+                PopupUnlockOwner(this.mainHwnd)
+            }
+            if (popup != "") {
+                try popup.Destroy()
+                popup := ""
+            }
         }
+        try {
+        locked := PopupLockOwner(this.mainHwnd)
+        popup := Gui("+AlwaysOnTop +Owner" . this.mainHwnd . " -MinimizeBox -MaximizeBox", "Manage Groups")
         popup.OnEvent("Close", (*) => CleanUpAndClose())
         popup.BackColor := "FFFFFF"
         popup.SetFont("s10 cBlack", "Segoe UI")
@@ -333,6 +324,10 @@ class HotstringManager {
 
         RefreshGroupList()
         ShowCenteredOnMouse(popup, "w425 h300")
+        } catch Error as err {
+            CleanUpAndClose()
+            throw err
+        }
     }
 
     GetGroupName(groupSection) {
@@ -495,16 +490,25 @@ class HotstringManager {
 
     ShowEditPopup(isEdit := false, editIdx := 0) {
         groupSection := this.GetCurrentSection()
+        if (this.isEditingPopup)
+            return
         this.isEditingPopup := true
-        WinSetEnabled(0, this.mainHwnd)
-        popup := Gui("+AlwaysOnTop +Owner" . this.mainHwnd . " -MinimizeBox -MaximizeBox", isEdit ? "Edit Hotstring" : "Add Hotstring")
-
+        popup := ""
+        locked := false
         CleanUpAndClose() {
             this.isEditingPopup := false
-            WinSetEnabled(1, this.mainHwnd)
-            WinActivate(this.mainHwnd)
-            popup.Destroy()
+            if (locked) {
+                locked := false
+                PopupUnlockOwner(this.mainHwnd)
+            }
+            if (popup != "") {
+                try popup.Destroy()
+                popup := ""
+            }
         }
+        try {
+        locked := PopupLockOwner(this.mainHwnd)
+        popup := Gui("+AlwaysOnTop +Owner" . this.mainHwnd . " -MinimizeBox -MaximizeBox", isEdit ? "Edit Hotstring" : "Add Hotstring")
         popup.OnEvent("Close", (*) => CleanUpAndClose())
         popup.BackColor := "FFFFFF"
         popup.SetFont("s10 cBlack", "Segoe UI")
@@ -623,6 +627,10 @@ class HotstringManager {
         }
 
         ShowCenteredOnMouse(popup, "w430 h" . (buttonY + 50))
+        } catch Error as err {
+            CleanUpAndClose()
+            throw err
+        }
     }
 
     DeleteItem() {

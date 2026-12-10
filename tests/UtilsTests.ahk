@@ -1,6 +1,7 @@
 #Requires AutoHotkey v2.0
 #Include _TestHarness.ahk
 #Include ..\src\lib\Utils.ahk
+#Include ..\src\lib\PromptRuntime.ahk
 
 AssertEqual(GetAddFolderHotkey("F1"), "^F1", "Default add-folder hotkey")
 AssertEqual(GetAddFolderHotkey("^F1"), "^+F1", "Ctrl main hotkey")
@@ -336,5 +337,9 @@ AssertEqual(PromptTitles(lists, 1), "[A=a][B=b]", "A refused edit leaves the lis
 AssertEqual(PromptApplyEdit(lists, 1, 1, true, 2, "b", "b", "B2", "b2"), false, "Titles are compared case-sensitively")
 AssertEqual(PromptApplyEdit(lists, 1, 3, true, 3, "B", "b", "B", "b"), false, "An entry removed on disk is refused")
 AssertEqual(PromptTitles(lists, 3), "", "A refused move adds nothing to the target slot")
+
+AssertTrue(ArrayContains(["a", "b"], "b"), "ArrayContains finds matching element")
+AssertEqual(ArrayContains(["a", "b"], "B"), false, "ArrayContains uses case-sensitive == matching")
+AssertEqual(ArrayContains(["a", "b"], "c"), false, "ArrayContains returns false when missing")
 
 TestsPassed("Utils")

@@ -85,4 +85,4 @@
 
 Windows Sandbox가 없는 현재 환경과 미서명 QA 정책 차단 때문에 실제 설치/제거는 완료로 표시하지 않습니다. 06 offscreen 회귀 통과는 실제 화면·DPI·포커스·단축키 검증과 구분합니다. SimplySign 로그인·PIN/OTP·개인 키는 사용자 열린 세션에서 처리합니다.
 
-[종합 검수](STANDARDIZATION_FINAL_REVIEW.md), [2단계 기록](STANDARDIZATION_PHASE2_SUMMARY.md), [앱별 3~5단계 검수](STANDARDIZATION_PHASE3_5_REVIEW.md), [agy 활용](AGY_USAGE_REVIEW.md)을 참조하세요. 자동 검수와 실제 인증서 서명/설치/게시를 구분하며 기존 사용자 자료·미커밋 수정·서명물·태그를 보존합니다.
+[종합 검수](history/STANDARDIZATION_FINAL_REVIEW.md), [2단계 기록](history/STANDARDIZATION_PHASE2_SUMMARY.md), [앱별 3~5단계 검수](history/STANDARDIZATION_PHASE3_5_REVIEW.md), [agy 활용](history/AGY_USAGE_REVIEW.md)을 참조하세요. 자동 검수와 실제 인증서 서명/설치/게시를 구분하며 기존 사용자 자료·미커밋 수정·서명물·태그를 보존합니다.

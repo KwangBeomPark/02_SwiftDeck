@@ -1,7 +1,7 @@
 # 공통 정비 1단계 검수 기록
 
 검수일: 2026-10-07. 범위: 01·02·04·05·06·07. LocalDataMart 통합 제외.
-공통 기준은 [SUITE_STANDARDIZATION.md](SUITE_STANDARDIZATION.md)입니다. 이 기록은 소스·자동 검사 결과이며 배포 완료 기록이 아닙니다.
+공통 기준은 [SUITE_STANDARDIZATION.md](../SUITE_STANDARDIZATION.md)입니다. 이 기록은 소스·자동 검사 결과이며 배포 완료 기록이 아닙니다.
 
 ## 반영 사항
 

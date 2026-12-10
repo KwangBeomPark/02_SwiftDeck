@@ -37,11 +37,11 @@ CatalogGetMaxHotstrings() {
 }
 
 ; A file name Windows accepts, from a display name.
-CatalogSafeFileName(name) {
+CatalogSafeFileName(name, maxLen := 60) {
     name := RegExReplace(name, '[\\/:*?"<>|\x00-\x1F]', "_")
     name := Trim(name, " .")
-    if (StrLen(name) > 60) {
-        name := SubStr(name, 1, 60)
+    if (StrLen(name) > maxLen) {
+        name := SubStr(name, 1, maxLen)
         ; Do not keep half of a character that needs two UTF-16 units.
         lastCode := Ord(SubStr(name, -1))
         if (lastCode >= 0xD800 && lastCode <= 0xDBFF)
@@ -124,26 +124,17 @@ CatalogList(folder := "") {
 ; check and the content all come from one read of the file, so they cannot
 ; disagree, and a file that cannot be read raises ConfigReadError.
 CatalogRead(path) {
-    global g_configPathOverride
     parsed := IniParseText(ConfigReadFileText(path))
     info := CatalogReadInfo(path, parsed)
     if (info == "")
         throw Error("This file is not a SwiftDeck catalog, or it needs a newer SwiftDeck:`n" . path)
     CatalogCheckSize(parsed)
-    wasCritical := A_IsCritical
-    Critical("On")
-    g_configPathOverride := Map("Prompts", path, "Hotstrings", path)
-    try {
-        content := ConfigReadParsed(Map("Prompts", parsed, "Hotstrings", parsed), CatalogReadSettingsNow)
-        catalog := {
-            Info: info,
-            Prompts: content.Prompts,
-            SlotNames: content.SlotNames,
-            Hotstrings: content.Hotstrings
-        }
-    } finally {
-        g_configPathOverride := ""
-        Critical(wasCritical ? wasCritical : "Off")
+    content := ConfigReadParsed(Map("Prompts", parsed, "Hotstrings", parsed), CatalogReadSettingsNow)
+    catalog := {
+        Info: info,
+        Prompts: content.Prompts,
+        SlotNames: content.SlotNames,
+        Hotstrings: content.Hotstrings
     }
     CatalogCheckStorable(catalog)
     return catalog
@@ -203,10 +194,19 @@ CatalogSaveCurrent(name) {
     ConfigEnsureDir(folder)
     finalName := name
     loop {
-        path := folder . CatalogSafeFileName(finalName) . "." . CatalogGetExtension()
+        if (A_Index == 1) {
+            fileStem := CatalogSafeFileName(finalName)
+        } else {
+            suffix := " (" . A_Index . ")"
+            finalName := name . suffix
+            if (StrLen(CatalogSafeFileName(name)) + StrLen(suffix) <= 60)
+                fileStem := CatalogSafeFileName(finalName)
+            else
+                fileStem := CatalogSafeFileName(name, Max(1, 60 - StrLen(suffix))) . suffix
+        }
+        path := folder . fileStem . "." . CatalogGetExtension()
         if !FileExist(path)
             break
-        finalName := name . " (" . (A_Index + 1) . ")"
     }
     current := CatalogReadCurrentSettings()
     CatalogWrite(path, finalName, current.Prompts, current.SlotNames, current.Hotstrings)

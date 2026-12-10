@@ -15,18 +15,6 @@ global g_appVersion := "1.5.0"
 ; [Global] All active settings live beside the executable; Roaming originals stay untouched.
 global g_targetFolder := A_ScriptDir . "\UserSetting\"
 
-; [Global] Config file names
-global g_fileName_Folder := "App02_01FavFolderSetting_v2_DoNotDelete.ini"
-global g_fileName_Hotkey := "App02_02HotkeySetting_v2_DoNotDelete.ini"
-global g_fileName_Hotstring := "App02_03HotstringSetting_DoNotDelete.ini"
-global g_fileName_KeyRemap := "App02_04KeyRemap_DoNotDelete.ini"
-
-; [Global] Full config file paths
-global g_filePath_Folder := g_targetFolder . g_fileName_Folder
-global g_filePath_Hotkey := g_targetFolder . g_fileName_Hotkey
-global g_filePath_Hotstring := g_targetFolder . g_fileName_Hotstring
-global g_filePath_KeyRemap := g_targetFolder . g_fileName_KeyRemap
-
 ; [Global] Runtime state
 global g_registeredHotstrings := []
 global g_registeredKeyRemaps := Map()
@@ -66,9 +54,12 @@ if FileExist(appIconPath) {
 #Include lib\FolderMenu.ahk
 #Include lib\FolderManager.ahk
 #Include lib\PreferencesManager.ahk
+#Include lib\PromptRuntime.ahk
 #Include lib\PromptManager.ahk
 #Include lib\PromptMenu.ahk
+#Include lib\HotstringRuntime.ahk
 #Include lib\HotstringManager.ahk
+#Include lib\KeyRemapRuntime.ahk
 #Include lib\KeyRemapManager.ahk
 #Include lib\EmojiPicker.ahk
 #Include lib\UpdateManager.ahk
@@ -260,7 +251,7 @@ OnStartup() {
 }
 
 BindPrompt(num) {
-    return (*) => PromptManager.ProcessQuickPrompt(num)
+    return (*) => ProcessQuickPrompt(num)
 }
 
 RequestExitApp(*) {

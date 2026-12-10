@@ -208,7 +208,7 @@ By analyzing real operational pain points and bottlenecks, **SwiftDeck** evolved
 
 
 Shared installation, settings, release goals, and current exceptions are documented in [Suite standardization](docs/SUITE_STANDARDIZATION.md).
-The [release and upgrade review](docs/STANDARDIZATION_PHASE2_REVIEW.md) describes staging, signing before packaging, identical installer aliases, and the remaining Windows checks. Local builds use `dist/` or `build/`; only the verified signing pipeline promotes an official release.
+The [release and upgrade review](docs/history/STANDARDIZATION_PHASE2_REVIEW.md) describes staging, signing before packaging, identical installer aliases, and the remaining Windows checks. Local builds use `dist/` or `build/`; only the verified signing pipeline promotes an official release.
 
 설정 위치·전체 백업·새 폴더 복원: [사용자 자료](docs/USER_DATA.md), [관리 도구](scripts/Manage-UserData.ps1). 공개 구조·대표 흐름: [CODE_MAP](docs/CODE_MAP.md).
 

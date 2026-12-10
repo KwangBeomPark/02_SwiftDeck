@@ -11,28 +11,15 @@
 global g_out := A_Temp . "\swiftdeck-codec-tests.txt"
 global g_failures := 0
 
-global g_targetFolder := A_Temp . "\swiftdeck-codec-tests-" . DllCall("GetCurrentProcessId") . "-" . A_TickCount . "\"
-global g_fileName_Folder := "App02_01FavFolderSetting_v2_DoNotDelete.ini"
-global g_fileName_Hotkey := "App02_02HotkeySetting_v2_DoNotDelete.ini"
-global g_fileName_Hotstring := "App02_03HotstringSetting_DoNotDelete.ini"
-global g_fileName_KeyRemap := "App02_04KeyRemap_DoNotDelete.ini"
-global g_filePath_Folder := g_targetFolder . g_fileName_Folder
-global g_filePath_Hotkey := g_targetFolder . g_fileName_Hotkey
-global g_filePath_Hotstring := g_targetFolder . g_fileName_Hotstring
-global g_filePath_KeyRemap := g_targetFolder . g_fileName_KeyRemap
-global g_registeredHotstrings := []
-global g_registeredKeyRemaps := Map()
-global g_appVersion := "codec-tests"
-
 OnError(Report)
-SetTimer(Run_, -200)
 
 #Include ..\src\lib\Config.ahk
-#Include _FixtureIsolation.ahk
-global CONFIG_DIR := RTrim(g_targetFolder, "\")
-global CONFIG_FILE := g_targetFolder . "config.ini"
-global REG_PATH := "HKCU\Software\SwiftDeck-Tests-NoUserSettings\" . DllCall("GetCurrentProcessId")
+#Include ..\src\lib\HotstringRuntime.ahk
 #Include ..\src\lib\Migration.ahk
+#Include _FixtureIsolation.ahk
+#Include _TestEnv.ahk
+TestInitSettingsEnv("codec-tests")
+SetTimer(Run_, -200)
 
 Log(line) {
     FileAppend(line . "`n", g_out, "UTF-8")
@@ -297,8 +284,9 @@ Run_() {
 
     ; A hand edit that drops the schema marker. App Info offers to open this very
     ; file, and settings files get shared between machines, so this is reachable.
-    text := FileRead(g_filePath_Hotstring, "UTF-16")
-    ConfigWriteTextFileSafely(g_filePath_Hotstring, StrReplace(text, "SchemaVersion=4", ""), "UTF-16")
+    hotstringPath := GetConfigPath("Hotstrings")
+    text := FileRead(hotstringPath, "UTF-16")
+    ConfigWriteTextFileSafely(hotstringPath, StrReplace(text, "SchemaVersion=4", ""), "UTF-16")
     Check(ConfigCountHotstringItems(ConfigReadHotstringData()) == 0,
         "Without the marker the legacy reader understands none of it")
 
@@ -311,18 +299,18 @@ Run_() {
     ; A file neither reader understands must be left alone and reported, not
     ; replaced with an empty default.
     Fresh()
-    ConfigWriteTextFileSafely(g_filePath_Hotstring, "[SomethingElse]`nkey=value`n", "UTF-16")
+    ConfigWriteTextFileSafely(hotstringPath, "[SomethingElse]`nkey=value`n", "UTF-16")
     reported := false
     try MigrateHotstringIni()
     catch
         reported := true
     Check(reported, "An unrecognised hotstring file is reported rather than migrated")
-    Check(InStr(FileRead(g_filePath_Hotstring, "UTF-16"), "SomethingElse") > 0,
+    Check(InStr(FileRead(hotstringPath, "UTF-16"), "SomethingElse") > 0,
         "An unrecognised hotstring file is left on disk untouched")
 
     ; An genuinely empty file is not an error - there is nothing to lose.
     Fresh()
-    ConfigWriteTextFileSafely(g_filePath_Hotstring, "[Meta]`nSchemaVersion=1`n", "UTF-16")
+    ConfigWriteTextFileSafely(hotstringPath, "[Meta]`nSchemaVersion=1`n", "UTF-16")
     quiet := true
     try MigrateHotstringIni()
     catch
@@ -375,6 +363,26 @@ Run_() {
     Check(HotstringDecodeIniValue('say "hi" now') == 'say "hi" now', "Legacy: unescaped interior quote decodes unchanged")
     Check(HotstringDecodeIniValue("%2522") == "%22", "Legacy: escaped percent still decodes to a literal %22")
     Check(HotstringDecodeIniValue(HotstringEncodeIniValue("%22")) == "%22", "Round-trip: user-typed %22 stays literal")
+
+    ; ---------- V4 hotstring group name collision preserves all groups ----------
+    SettingsWriteText(GetConfigPath("Hotstrings"),
+        "[Meta]`r`nSchemaVersion=4`r`n"
+        . "[Groups]`r`nCount=3`r`n"
+        . "Group001Id=Group001`r`nGroup001Type=Space`r`nGroup001Name=Base_Group003`r`n"
+        . "Group002Id=Group002`r`nGroup002Type=Space`r`nGroup002Name=Base`r`n"
+        . "Group003Id=Group003`r`nGroup003Type=Space`r`nGroup003Name=Base`r`n"
+        . "[Group001]`r`nItemCount=1`r`nItem001Key=k1`r`nItem001Val=v1`r`nItem001Mode=`r`n"
+        . "[Group002]`r`nItemCount=1`r`nItem001Key=k2`r`nItem001Val=v2`r`nItem001Mode=`r`n"
+        . "[Group003]`r`nItemCount=1`r`nItem001Key=k3`r`nItem001Val=v3`r`nItem001Mode=`r`n")
+    collided := ConfigReadHotstringData()
+    foundKeys := Map()
+    for secName in collided.GroupOrder {
+        for item in collided.Data[secName]
+            foundKeys[item.Key] := item.Val
+    }
+    Check(collided.GroupOrder.Length == 3 && foundKeys.Count == 3
+        && foundKeys["k1"] == "v1" && foundKeys["k2"] == "v2" && foundKeys["k3"] == "v3",
+        "V4 hotstring collision keeps Base_Group003 and two Base groups distinct")
 
     try TestFinishDirectory(g_targetFolder)
     Log("")

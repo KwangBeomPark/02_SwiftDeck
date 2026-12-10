@@ -240,8 +240,19 @@ function Find-InnoSetupCompiler {
 }
 
 function Resolve-ExistingFile {
-    param([string]$ConfiguredPath, [string[]]$CandidatePaths, [string]$Description)
+    param(
+        [string]$ConfiguredPath,
+        [string[]]$CandidatePaths,
+        [string]$Description,
+        [bool]$ExplicitlySpecified = $false
+    )
 
+    if ($ExplicitlySpecified) {
+        if (-not [string]::IsNullOrWhiteSpace($ConfiguredPath) -and (Test-Path -LiteralPath $ConfiguredPath -PathType Leaf)) {
+            return $ConfiguredPath
+        }
+        throw "Specified build dependency was not found ($Description): '$ConfiguredPath'"
+    }
     if (-not [string]::IsNullOrWhiteSpace($ConfiguredPath) -and (Test-Path -LiteralPath $ConfiguredPath -PathType Leaf)) {
         return $ConfiguredPath
     }
@@ -284,8 +295,10 @@ $ahkCandidates = @(
     (Join-Path $env:LOCALAPPDATA "Programs\AutoHotkey\v2\AutoHotkey64.exe")
 )
 
-$compilerPath = Resolve-ExistingFile $CompilerPath $compilerCandidates "Ahk2Exe compiler"
-$baseAhk = Resolve-ExistingFile $AutoHotkeyPath $ahkCandidates "AutoHotkey v2 runtime"
+$compilerSpecified = $PSBoundParameters.ContainsKey('CompilerPath') -or (Test-Path env:AHK2EXE_PATH)
+$ahkSpecified = $PSBoundParameters.ContainsKey('AutoHotkeyPath') -or (Test-Path env:AUTOHOTKEY_EXE_PATH)
+$compilerPath = Resolve-ExistingFile $CompilerPath $compilerCandidates "Ahk2Exe compiler" $compilerSpecified
+$baseAhk = Resolve-ExistingFile $AutoHotkeyPath $ahkCandidates "AutoHotkey v2 runtime" $ahkSpecified
 $iconPath = Join-Path $repoRoot "assets\SwiftDeck.ico"
 if (-not (Test-Path -LiteralPath $iconPath)) {
     throw "Required build dependency was not found: $iconPath"
@@ -309,7 +322,7 @@ if ($SkipTests) {
     Write-Warning "Test gate skipped (-SkipTests)."
 } else {
     Invoke-TestSuite -TestsDir (Join-Path $repoRoot "tests") -Interpreter $baseAhk
-    $null = Invoke-NativeChecked powershell.exe @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'static-check.ps1')) 'Static checks'
+    $null = Invoke-NativeChecked powershell.exe @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'static-check.ps1'), '-AutoHotkeyPath', $baseAhk) 'Static checks'
     foreach ($test in @('Test-ReleaseSafety.ps1', 'Test-SignToolDiscovery.ps1', 'Test-UpdateInstallerSignature.ps1')) {
         $null = Invoke-NativeChecked powershell.exe @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $repoRoot "tests\$test")) $test
     }

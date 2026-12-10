@@ -3,10 +3,7 @@
 #Include ..\src\SettingsManager.ahk
 
 ; Isolate test directory in temp
-global testDir := A_Temp . "\swiftdeck-settings-test-" . A_TickCount
-global REG_PATH := "HKCU\Software\SwiftDeck-Tests-NoUserSettings\" . DllCall("GetCurrentProcessId")
-global CONFIG_DIR := testDir
-global CONFIG_FILE := testDir . "\config.ini"
+global testDir := TestInitSettingsEnv("settings-test")
 
 try {
     ; Test 1: GetSettingSection categorizes keys into correct sections

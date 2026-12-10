@@ -13,27 +13,13 @@
 global g_out := A_Temp . "\swiftdeck-storage-tests.txt"
 global g_failures := 0
 
-global g_targetFolder := A_Temp . "\swiftdeck-storage-tests-" . DllCall("GetCurrentProcessId") . "-" . A_TickCount . "\"
-global g_fileName_Folder := "App02_01FavFolderSetting_v2_DoNotDelete.ini"
-global g_fileName_Hotkey := "App02_02HotkeySetting_v2_DoNotDelete.ini"
-global g_fileName_Hotstring := "App02_03HotstringSetting_DoNotDelete.ini"
-global g_fileName_KeyRemap := "App02_04KeyRemap_DoNotDelete.ini"
-global g_filePath_Folder := g_targetFolder . g_fileName_Folder
-global g_filePath_Hotkey := g_targetFolder . g_fileName_Hotkey
-global g_filePath_Hotstring := g_targetFolder . g_fileName_Hotstring
-global g_filePath_KeyRemap := g_targetFolder . g_fileName_KeyRemap
-global g_registeredHotstrings := []
-global g_registeredKeyRemaps := Map()
-global g_appVersion := "storage-tests"
-
 OnError(Report)
-SetTimer(Run_, -200)
 
 #Include ..\src\lib\Config.ahk
 #Include _FixtureIsolation.ahk
-global CONFIG_DIR := RTrim(g_targetFolder, "\")
-global CONFIG_FILE := g_targetFolder . "config.ini"
-global REG_PATH := "HKCU\Software\SwiftDeck-Tests-NoUserSettings\" . DllCall("GetCurrentProcessId")
+#Include _TestEnv.ahk
+TestInitSettingsEnv("storage-tests")
+SetTimer(Run_, -200)
 
 Log(line) {
     FileAppend(line . "`n", g_out, "UTF-8")
@@ -68,7 +54,8 @@ BackupDir() {
 ; explicitly here, the same way the production prune does it.
 ListGenerations() {
     names := []
-    loop files BackupDir() . g_fileName_Folder . ".bak.*", "F"
+    folderName := ConfigGetManagedFile("Folders").FileName
+    loop files BackupDir() . folderName . ".bak.*", "F"
         if RegExMatch(A_LoopFileName, "\.\d{8}$")
             names.Push(A_LoopFileName)
     return names
@@ -100,22 +87,38 @@ Run_() {
         TestFinishDirectory(g_targetFolder)
     DirCreate(g_targetFolder)
 
+    ; ---------- Compatibility contract (managed INI files & derived paths) ----------
+    managedFiles := ConfigGetManagedFiles()
+    Check(managedFiles.Length == 5, "ConfigGetManagedFiles returns all 5 managed files")
+    Check(ConfigGetManagedFile("Folders").FileName == "App02_01FavFolderSetting_v2_DoNotDelete.ini", "Folders INI filename contract")
+    Check(ConfigGetManagedFile("Prompts").FileName == "App02_02HotkeySetting_v2_DoNotDelete.ini", "Prompts INI filename contract")
+    Check(ConfigGetManagedFile("Hotstrings").FileName == "App02_03HotstringSetting_DoNotDelete.ini", "Hotstrings INI filename contract")
+    Check(ConfigGetManagedFile("KeyRemaps").FileName == "App02_04KeyRemap_DoNotDelete.ini", "KeyRemaps INI filename contract")
+    Check(ConfigGetManagedFile("LocalSettings").FileName == "config.ini", "LocalSettings INI filename contract")
+    Check(CONFIG_FILE == g_targetFolder . "config.ini", "CONFIG_FILE derives directly from g_targetFolder")
+    Check(ConfigGetManagedFile("LocalSettings").Path == CONFIG_FILE, "LocalSettings managed path matches CONFIG_FILE")
+
     ; ---------- Backup retention ----------
     Log("--- Backup retention ---")
-    FileAppend("[FolderMenu]`nReports=C:\good`n", g_filePath_Folder, "UTF-8")
-    for f in [g_filePath_Hotkey, g_filePath_Hotstring, g_filePath_KeyRemap]
+    folderFileName := ConfigGetManagedFile("Folders").FileName
+    folderPath := GetConfigPath("Folders")
+    hotkeyPath := GetConfigPath("Prompts")
+    hotstringPath := GetConfigPath("Hotstrings")
+    keyRemapPath := GetConfigPath("KeyRemaps")
+    FileAppend("[FolderMenu]`nReports=C:\good`n", folderPath, "UTF-8")
+    for f in [hotkeyPath, hotstringPath, keyRemapPath]
         FileAppend("[Settings]`n", f, "UTF-8")
 
     ; First start: the .bak is created from good settings.
     BackupConfigs()
-    bak := ConfigGetBackupPath(BackupDir(), g_filePath_Folder)
+    bak := ConfigGetBackupPath(BackupDir(), folderPath)
     Check(FileExist(bak) != "", "First start creates the .bak")
     Check(InStr(FileRead(bak, "UTF-8"), "C:\good") > 0, "The .bak holds the good settings")
     Check(CountGenerations() == 0, "No dated generation yet, because nothing needed preserving")
 
     ; The settings get corrupted, and the user restarts.
-    FileDelete(g_filePath_Folder)
-    FileAppend("[FolderMenu]`n", g_filePath_Folder, "UTF-8")   ; every entry gone
+    FileDelete(folderPath)
+    FileAppend("[FolderMenu]`n", folderPath, "UTF-8")   ; every entry gone
     BackupConfigs()
     Check(CountGenerations() == 1, "The outgoing good .bak is preserved as a dated generation")
 
@@ -134,12 +137,12 @@ Run_() {
     ; Retention cap: older generations are pruned, not accumulated forever.
     loop 8 {
         stamp := FormatTime(DateAdd(A_Now, -A_Index, "Days"), "yyyyMMdd")
-        p := BackupDir() . g_fileName_Folder . ".bak." . stamp
+        p := BackupDir() . folderFileName . ".bak." . stamp
         if !FileExist(p)
             FileAppend("old " . A_Index, p, "UTF-8")
     }
     before := CountGenerations()
-    ConfigPruneBackupGenerations(RTrim(BackupDir(), "\"), g_fileName_Folder . ".bak")
+    ConfigPruneBackupGenerations(RTrim(BackupDir(), "\"), folderFileName . ".bak")
     after := CountGenerations()
     Log("  generations " . before . " -> " . after . " after prune")
     ; Min(), so that raising the retention constant above the number seeded here
@@ -305,6 +308,23 @@ Run_() {
     Check(!InStr(ConfigReadSections("Prompts"), "Numpad1"), "An emptied prompt slot leaves no section")
     Check(ConfigReadPromptSlotNames()[3] == "Team", "Saving prompts keeps the slot names")
     Check(LeftoverWriteFiles() == "", "Saves leave no temporary or backup file (" . LeftoverWriteFiles() . ")")
+
+    ; Path normalization and LocalSettings.Path consistency (in-memory only).
+    savedTarget := g_targetFolder
+    savedReg := REG_PATH
+    try {
+        SettingsSetStoragePaths("C:/Sample/UserSetting/")
+        Check(g_targetFolder == "C:\Sample\UserSetting\", "Forward slashes normalize to backslashes")
+        Check(CONFIG_FILE == "C:\Sample\UserSetting\config.ini"
+            && GetConfigPath("LocalSettings") == CONFIG_FILE,
+            "CONFIG_FILE matches GetConfigPath('LocalSettings') on slash input")
+        SettingsSetStoragePaths("C:\")
+        Check(g_targetFolder == "C:\" && CONFIG_DIR == "C:\" && CONFIG_FILE == "C:\config.ini"
+            && GetConfigPath("LocalSettings") == "C:\config.ini",
+            "Drive-root path preserves trailing backslash across CONFIG_DIR and CONFIG_FILE")
+    } finally {
+        SettingsSetStoragePaths(savedTarget, savedReg)
+    }
 
     try TestFinishDirectory(g_targetFolder)
     Log("")

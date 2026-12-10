@@ -744,32 +744,6 @@ OpenDashboardTab(tabIndex := 1) {
         g_dashboardOpenCallback.Call(tabIndex)
 }
 
-; Expands {Clipboard}, {Date}, and {Time} tokens in a single left-to-right pass
-; so replacement text inside the clipboard cannot trigger a second expansion.
-ExpandPromptDynamicTokens(text, clipText := "", timestamp := "") {
-    result := ""
-    pos := 1
-    while (RegExMatch(text, "i)\{(Clipboard|Date|Time)\}", &m, pos)) {
-        if (m.Pos > pos)
-            result .= SubStr(text, pos, m.Pos - pos)
-        tokenName := StrLower(m[1])
-        if (tokenName == "clipboard")
-            result .= clipText
-        else if (tokenName == "date")
-            result .= FormatTime(timestamp, "yyyy-MM-dd")
-        else if (tokenName == "time")
-            result .= FormatTime(timestamp, "HH:mm")
-        pos := m.Pos + m.Len
-    }
-    if (pos <= StrLen(text))
-        result .= SubStr(text, pos)
-    return result
-}
-
-StripPromptDynamicTokens(text) {
-    return RegExReplace(text, "i)\{(Clipboard|Date|Time)\}", "")
-}
-
 ; One add, edit or move from the prompt popup, applied to `lists` (slot number
 ; -> array of {Title, Msg}) as read from disk just before saving, so a change
 ; made to the file while the popup was open survives in every other entry.
@@ -791,4 +765,42 @@ PromptApplyEdit(lists, currNum, targetNum, isEdit, editIdx, origTitle, origMsg, 
     }
     lists[targetNum].Push({ Title: newTitle, Msg: newMsg })
     return true
+}
+
+ArrayContains(arr, val) {
+    for item in arr {
+        if (item == val)
+            return true
+    }
+    return false
+}
+
+PopupLockOwner(ownerHwnd) {
+    if (!ownerHwnd)
+        return false
+    try hwnd := Integer(ownerHwnd)
+    catch
+        return false
+    if (!WinExist(hwnd))
+        return false
+    try {
+        WinSetEnabled(0, hwnd)
+        return true
+    } catch {
+        return false
+    }
+}
+
+PopupUnlockOwner(ownerHwnd) {
+    if (!ownerHwnd)
+        return
+    try hwnd := Integer(ownerHwnd)
+    catch
+        return
+    if (!WinExist(hwnd))
+        return
+    try WinSetEnabled(1, hwnd)
+    if (DllCall("IsWindowVisible", "ptr", hwnd, "int")) {
+        try WinActivate(hwnd)
+    }
 }

@@ -2,21 +2,16 @@
 #Include _TestHarness.ahk
 
 global root := A_ScriptDir "\..\build\settings-tests-" DllCall("GetCurrentProcessId") "-" A_TickCount
-global g_targetFolder := root "\new\"
-global g_fileName_Folder := "App02_01FavFolderSetting_v2_DoNotDelete.ini"
-global g_fileName_Hotkey := "App02_02HotkeySetting_v2_DoNotDelete.ini"
-global g_fileName_Hotstring := "App02_03HotstringSetting_DoNotDelete.ini"
-global g_fileName_KeyRemap := "App02_04KeyRemap_DoNotDelete.ini"
-global g_filePath_Folder := g_targetFolder g_fileName_Folder
-global g_filePath_Hotkey := g_targetFolder g_fileName_Hotkey
-global g_filePath_Hotstring := g_targetFolder g_fileName_Hotstring
-global g_filePath_KeyRemap := g_targetFolder g_fileName_KeyRemap
-global g_appVersion := "migration-tests"
 
 #Include ..\src\lib\Config.ahk
-global CONFIG_DIR := RTrim(g_targetFolder, "\")
-global CONFIG_FILE := g_targetFolder "config.ini"
-global REG_PATH := "HKCU\Software\SwiftDeck-Tests-NoUserSettings\" DllCall("GetCurrentProcessId")
+TestInitSettingsEnv("migration-tests", root . "\new\")
+
+folderFile := ConfigGetManagedFile("Folders").FileName
+hotkeyFile := ConfigGetManagedFile("Prompts").FileName
+hotstringFile := ConfigGetManagedFile("Hotstrings").FileName
+folderPath := GetConfigPath("Folders")
+hotkeyPath := GetConfigPath("Prompts")
+hotstringPath := GetConfigPath("Hotstrings")
 
 legacy := root "\roaming\"
 older := root "\older\"
@@ -27,24 +22,24 @@ for fileDef in ConfigGetManagedFiles() {
     if fileDef.CanonicalName != "LocalSettings"
         FileAppend("[Settings]`nMainHotkey=F3`nExitHotkey=F7`n[Data]`nText=한글`n", legacy fileDef.FileName, "UTF-16")
 }
-FileAppend("[Settings]`nMainHotkey=F5`nExitHotkey=F6`n", g_filePath_Folder, "UTF-16")
+FileAppend("[Settings]`nMainHotkey=F5`nExitHotkey=F6`n", folderPath, "UTF-16")
 SettingsWriteIniValues(CONFIG_FILE, [{Section: "Shortcuts", Key: "MainHotkey", Value: "F8"},
     {Section: "Shortcuts", Key: "PromptModifier", Value: ""}])
 AssertTrue(ConfigMigrateLegacySettings([legacy, older]), "First copy migration completes")
-AssertEqual(IniRead(g_filePath_Folder, "Settings", "MainHotkey"), "F5", "Destination file wins")
-AssertTrue(ConfigFilesHaveSameBytes(legacy g_fileName_Hotkey, g_filePath_Hotkey), "Unicode source copied byte-for-byte")
-AssertTrue(FileExist(legacy g_fileName_Hotkey), "Original Roaming settings retained")
+AssertEqual(IniRead(folderPath, "Settings", "MainHotkey"), "F5", "Destination file wins")
+AssertTrue(ConfigFilesHaveSameBytes(legacy hotkeyFile, hotkeyPath), "Unicode source copied byte-for-byte")
+AssertTrue(FileExist(legacy hotkeyFile), "Original Roaming settings retained")
 ConfigMigrateLegacyAppSettings()
 AssertEqual(IniRead(CONFIG_FILE, "Shortcuts", "MainHotkey"), "F8", "Existing local shortcut wins")
 AssertEqual(IniRead(CONFIG_FILE, "Shortcuts", "ExitHotkey"), "F6", "Missing shortcut copied from selected folder file")
 AssertEqual(ConfigReadAppSettings().PromptModifier, "", "Explicit empty modifier never replaced by legacy default")
-FileDelete(g_filePath_Hotstring)
+FileDelete(hotstringPath)
 AssertEqual(ConfigMigrateLegacySettings([legacy]), false, "Completed migration is not repeated")
-AssertEqual(FileExist(g_filePath_Hotstring), "", "Intentionally removed file is not reimported")
-FileCopy(legacy g_fileName_Hotstring, g_filePath_Hotstring)
+AssertEqual(FileExist(hotstringPath), "", "Intentionally removed file is not reimported")
+FileCopy(legacy hotstringFile, hotstringPath)
 
 before := FileRead(CONFIG_FILE, "RAW")
-legacyBefore := FileRead(g_filePath_Folder, "UTF-16")
+legacyBefore := FileRead(folderPath, "UTF-16")
 locked := FileOpen(CONFIG_FILE, "r-wd")
 failed := false
 try ConfigWriteAppSettings("F9", "^", 0, "^Space", "^Escape")
@@ -56,7 +51,7 @@ AssertEqual(IniRead(CONFIG_FILE, "Shortcuts", "MainHotkey"), "F8", "Failed batch
 AssertEqual(IniRead(CONFIG_FILE, "Shortcuts", "ExitHotkey"), "F6", "Failed batch keeps original last key")
 ConfigWriteAppSettings("F9", "^", 0, "^Space", "^Escape")
 AssertEqual(ConfigReadAppSettings().MainHotkey, "F9", "Single-store shortcut save succeeds")
-AssertEqual(FileRead(g_filePath_Folder, "UTF-16"), legacyBefore, "Shortcut save does not dual-write legacy file")
+AssertEqual(FileRead(folderPath, "UTF-16"), legacyBefore, "Shortcut save does not dual-write legacy file")
 BackupConfigs(false)
 AssertTrue(FileExist(g_targetFolder "Backups\config.ini.bak"), "UI backup includes local shortcut settings")
 AssertTrue(ConfigFilesHaveSameBytes(CONFIG_FILE, g_targetFolder "Backups\config.ini.bak"), "Shortcut backup contents verified")
@@ -104,25 +99,22 @@ try {
 }
 
 ; A failed initial copy never creates the completion marker; no original is moved.
-oldTarget := g_filePath_Hotkey
-g_targetFolder := root "\blocked\"
+SettingsSetStoragePaths(root "\blocked\")
+blockedFolderPath := GetConfigPath("Folders")
+blockedHotkeyPath := GetConfigPath("Prompts")
 DirCreate(g_targetFolder)
-g_filePath_Folder := g_targetFolder g_fileName_Folder
-g_filePath_Hotkey := g_targetFolder g_fileName_Hotkey
-g_filePath_Hotstring := g_targetFolder g_fileName_Hotstring
-g_filePath_KeyRemap := g_targetFolder g_fileName_KeyRemap
-DirCreate(g_filePath_Hotkey)
+DirCreate(blockedHotkeyPath)
 failed := false
 try ConfigMigrateLegacySettings([legacy])
 catch
     failed := true
 AssertTrue(failed, "Directory conflict rejects migration")
 AssertEqual(FileExist(g_targetFolder ".legacy-files-migrated"), "", "Failed migration has no marker")
-AssertTrue(FileExist(legacy g_fileName_Hotkey), "Failed migration retains original")
-AssertTrue(ConfigFilesHaveSameBytes(legacy g_fileName_Folder, g_filePath_Folder), "Verified partial copy survives later failure")
-DirMove(g_filePath_Hotkey, g_filePath_Hotkey ".retained", false)
+AssertTrue(FileExist(legacy hotkeyFile), "Failed migration retains original")
+AssertTrue(ConfigFilesHaveSameBytes(legacy folderFile, blockedFolderPath), "Verified partial copy survives later failure")
+DirMove(blockedHotkeyPath, blockedHotkeyPath ".retained", false)
 AssertTrue(ConfigMigrateLegacySettings([legacy]), "Retry completes remaining files after conflict is resolved")
-AssertTrue(ConfigFilesHaveSameBytes(legacy g_fileName_Hotkey, g_filePath_Hotkey), "Retry copy verified against original")
+AssertTrue(ConfigFilesHaveSameBytes(legacy hotkeyFile, blockedHotkeyPath), "Retry copy verified against original")
 
 ; Evidence remains in the unique build fixture folder.
 TestsPassed("ConfigMigration (39 migration/save/backup checks)")

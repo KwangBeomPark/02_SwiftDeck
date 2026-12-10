@@ -4,23 +4,8 @@
 ; live files hold them, a read may point the readers at it only while it runs,
 ; and adding or switching must change nothing but what was asked.
 
-global g_targetFolder := A_Temp . "\swiftdeck-catalog-tests-" . DllCall("GetCurrentProcessId") . "-" . A_TickCount . "\"
-global g_fileName_Folder := "App02_01FavFolderSetting_v2_DoNotDelete.ini"
-global g_fileName_Hotkey := "App02_02HotkeySetting_v2_DoNotDelete.ini"
-global g_fileName_Hotstring := "App02_03HotstringSetting_DoNotDelete.ini"
-global g_fileName_KeyRemap := "App02_04KeyRemap_DoNotDelete.ini"
-global g_filePath_Folder := g_targetFolder . g_fileName_Folder
-global g_filePath_Hotkey := g_targetFolder . g_fileName_Hotkey
-global g_filePath_Hotstring := g_targetFolder . g_fileName_Hotstring
-global g_filePath_KeyRemap := g_targetFolder . g_fileName_KeyRemap
-global g_registeredHotstrings := []
-global g_registeredKeyRemaps := Map()
-global g_appVersion := "catalog-tests"
-
 #Include ..\src\lib\Catalog.ahk
-global CONFIG_DIR := RTrim(g_targetFolder, "\")
-global CONFIG_FILE := g_targetFolder . "config.ini"
-global REG_PATH := "HKCU\Software\SwiftDeck-Tests-NoUserSettings\" . DllCall("GetCurrentProcessId")
+TestInitSettingsEnv("catalog-tests")
 
 PromptText(promptData) {
     text := ""
@@ -164,6 +149,12 @@ AssertEqual(secondSave.Name, "Same second (2)", "A taken name gets a number")
 AssertTrue(firstSave.Path != secondSave.Path && ConfigFilesHaveSameBytes(firstSave.Path, g_targetFolder . "first-save.expect"),
     "The earlier catalog of that name is left as it was")
 
+sixtyName := StrReplace(Format("{:60}", ""), " ", "n")
+sixtyFirst := CatalogSaveCurrent(sixtyName)
+sixtySecond := CatalogSaveCurrent(sixtyName)
+AssertTrue(sixtyFirst.Path != sixtySecond.Path && FileExist(sixtyFirst.Path) && FileExist(sixtySecond.Path),
+    "Saving a 60-char catalog name twice produces distinct files")
+
 ; --- Adding picked items plans a copy and keeps my triggers ---
 other := { Prompts: EmptySlots(), SlotNames: Map(),
     Hotstrings: { Data: Map(
@@ -213,6 +204,38 @@ ConfigWriteHotstringData(back.Hotstrings.Data, back.Hotstrings.GroupOrder)
 AssertEqual(PromptText(ConfigReadPromptData()), PromptText(saved.Prompts), "The saved catalog brings the prompts back")
 AssertEqual(HotstringText(ConfigReadHotstringData()), HotstringText(saved.Hotstrings), "The saved catalog brings the hotstrings back")
 AssertEqual(ConfigReadPromptSlotNames()[1], "Outlook", "The saved catalog brings the slot names back")
+
+; --- Catalog reads remain isolated from bait values in active user INI files ---
+baitPrompts := EmptySlots()
+baitPrompts[0] := [{ Title: "BaitPrompt", Msg: "FromUserFile" }]
+ConfigWritePromptData(baitPrompts, Map(0, "BaitSlotName"))
+ConfigWriteHotstringData(Map("Group_Space_BaitGroup", [{ Key: "b.b", Val: "BaitVal" }]), ["Group_Space_BaitGroup"])
+
+cleanCatalog := {
+    Prompts: EmptySlots(),
+    SlotNames: Map(1, "CatSlot"),
+    Hotstrings: { Data: Map("Group_Space_CatGroup", [{ Key: "c.k", Val: "CatVal" }]), GroupOrder: ["Group_Space_CatGroup"] }
+}
+cleanCatalog.Prompts[1] := [{ Title: "CatPrompt", Msg: "FromCatalog" }]
+cleanCatPath := g_targetFolder . "clean-bait-check.swiftdeck"
+CatalogWrite(cleanCatPath, "CleanCheck", cleanCatalog.Prompts, cleanCatalog.SlotNames, cleanCatalog.Hotstrings)
+readClean := CatalogRead(cleanCatPath)
+AssertTrue(!InStr(PromptText(readClean.Prompts), "BaitPrompt"), "CatalogRead ignores live user prompt bait")
+AssertEqual(readClean.SlotNames[0], "", "CatalogRead ignores live user slot name bait")
+AssertEqual(readClean.SlotNames[1], "CatSlot", "CatalogRead reads its own slot name")
+AssertTrue(!readClean.Hotstrings.Data.Has("Group_Space_BaitGroup"), "CatalogRead ignores live user hotstring bait")
+AssertTrue(readClean.Hotstrings.Data.Has("Group_Space_CatGroup"), "CatalogRead reads its own hotstring group")
+
+sparseCatPath := g_targetFolder . "sparse-bait-check.swiftdeck"
+sparseHeader := "[Catalog]`nFormat=1`nName=Sparse`nCreated=" . A_Now . "`n[Meta]`nPromptEncoding=2`nSchemaVersion=4`n"
+ConfigWriteTextFileSafely(sparseCatPath, sparseHeader, "UTF-16")
+readSparse := CatalogRead(sparseCatPath)
+AssertEqual(PromptText(readSparse.Prompts), "", "Sparse catalog does not leak live prompts")
+AssertEqual(readSparse.SlotNames[0], "", "Sparse catalog does not leak live slot names")
+AssertEqual(HotstringText(readSparse.Hotstrings), "", "Sparse catalog reads empty hotstrings and never leaks live groups")
+AssertEqual(ConfigReadPromptData()[0][1].Title, "BaitPrompt", "Live prompt file remains readable right after CatalogRead")
+AssertEqual(ConfigReadPromptSlotNames()[0], "BaitSlotName", "Live slot names remain readable right after CatalogRead")
+AssertTrue(ConfigReadHotstringData().Data.Has("Group_Space_BaitGroup"), "Live hotstrings remain readable right after CatalogRead")
 
 TestFinishDirectory(g_targetFolder)
 TestsPassed("Catalog")

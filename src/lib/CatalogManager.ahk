@@ -3,6 +3,7 @@
 #Include Theme.ahk
 #Include Utils.ahk
 #Include HotstringRuntime.ahk
+#Include PromptRuntime.ahk
 
 ; =================================================================================
 ; Module: CatalogManager
@@ -25,6 +26,7 @@ class CatalogManager {
 
     __New(ownerHwnd, onChange) {
         this.ownerHwnd := ownerHwnd
+        this.ownerLocked := false
         this.onChange := onChange
         this.catalogs := []
         this.current := ""
@@ -43,9 +45,9 @@ class CatalogManager {
 
     BuildUI() {
         options := "+AlwaysOnTop -MinimizeBox -MaximizeBox" . GetFittingGuiOptions(640, 515)
-        if (this.ownerHwnd && WinExist("ahk_id " . this.ownerHwnd)) {
-            WinSetEnabled(0, this.ownerHwnd)
-            options .= " +Owner" . this.ownerHwnd
+        if (this.ownerHwnd && WinExist(Integer(this.ownerHwnd))) {
+            this.ownerLocked := PopupLockOwner(this.ownerHwnd)
+            options .= " +Owner" . Integer(this.ownerHwnd)
         }
         g := Gui(options, "SwiftDeck Catalog")
         this.gui := g
@@ -104,9 +106,9 @@ class CatalogManager {
     }
 
     Close() {
-        if (this.ownerHwnd && WinExist("ahk_id " . this.ownerHwnd)) {
-            WinSetEnabled(1, this.ownerHwnd)
-            WinActivate(this.ownerHwnd)
+        if (this.ownerLocked) {
+            this.ownerLocked := false
+            PopupUnlockOwner(this.ownerHwnd)
         }
         if this.HasOwnProp("gui")
             try this.gui.Destroy()
@@ -385,16 +387,19 @@ class CatalogManager {
 
         ownerHwnd := this.gui.Hwnd
         dlg := ""
+        locked := false
         CloseDialog() {
-            if WinExist("ahk_id " . ownerHwnd) {
-                WinSetEnabled(1, ownerHwnd)
-                WinActivate(ownerHwnd)
+            if (locked) {
+                locked := false
+                PopupUnlockOwner(ownerHwnd)
             }
-            if (dlg != "")
+            if (dlg != "") {
                 try dlg.Destroy()
+                dlg := ""
+            }
         }
-        WinSetEnabled(0, ownerHwnd)
         try {
+            locked := PopupLockOwner(ownerHwnd)
             dlg := Gui("+AlwaysOnTop +Owner" . ownerHwnd . " -MinimizeBox -MaximizeBox", "Export My Catalog")
             this.FillExportDialog(dlg, prompts, names, hotstrings, CloseDialog)
             ShowCenteredOnMouse(dlg, "w420 h395")

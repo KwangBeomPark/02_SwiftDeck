@@ -6,24 +6,9 @@
 ; files are now read once as text and parsed by IniParseText; these tests hold
 ; that parser to IniRead's results, and the strict read to failing loudly.
 
-global g_targetFolder := A_Temp . "\swiftdeck-strict-tests-" . DllCall("GetCurrentProcessId") . "-" . A_TickCount . "\"
-global g_fileName_Folder := "App02_01FavFolderSetting_v2_DoNotDelete.ini"
-global g_fileName_Hotkey := "App02_02HotkeySetting_v2_DoNotDelete.ini"
-global g_fileName_Hotstring := "App02_03HotstringSetting_DoNotDelete.ini"
-global g_fileName_KeyRemap := "App02_04KeyRemap_DoNotDelete.ini"
-global g_filePath_Folder := g_targetFolder . g_fileName_Folder
-global g_filePath_Hotkey := g_targetFolder . g_fileName_Hotkey
-global g_filePath_Hotstring := g_targetFolder . g_fileName_Hotstring
-global g_filePath_KeyRemap := g_targetFolder . g_fileName_KeyRemap
-global g_registeredHotstrings := []
-global g_registeredKeyRemaps := Map()
-global g_appVersion := "strict-tests"
-
 #Include ..\src\lib\HotstringRuntime.ahk
 #Include ..\src\lib\Catalog.ahk
-global CONFIG_DIR := RTrim(g_targetFolder, "\")
-global CONFIG_FILE := g_targetFolder . "config.ini"
-global REG_PATH := "HKCU\Software\SwiftDeck-Tests-NoUserSettings\" . DllCall("GetCurrentProcessId")
+TestInitSettingsEnv("strict-tests")
 
 ; AssertEqual compares with "!=", which ignores case. These must not.
 SameText(actual, expected, label) {
@@ -196,8 +181,11 @@ ExpectReadError(fn, label) {
     return raised
 }
 
+promptPath := GetConfigPath("Prompts")
+hotstringPath := GetConfigPath("Hotstrings")
+
 ; A file another program holds without sharing.
-held := FileOpen(g_filePath_Hotkey, "rw -rwd")
+held := FileOpen(promptPath, "rw -rwd")
 try {
     message := ExpectReadError(() => ConfigReadStrict("Prompts", ConfigReadPromptData), "A held prompt file")
     AssertTrue(InStr(message, "in use"), "The message says the file is in use: " . message)
@@ -210,7 +198,7 @@ AssertTrue(ConfigReadPromptSlotNames()[1] != "Renamed", "The held file kept its 
 
 ; A file another program has open for writing (an editor saving in place):
 ; reading it could return half of it, so the read waits and then fails.
-writer := FileOpen(g_filePath_Hotkey, "rw")
+writer := FileOpen(promptPath, "rw")
 try {
     ExpectReadError(() => ConfigReadStrict("Prompts", ConfigReadPromptData), "A prompt file open for writing elsewhere")
 } finally {
@@ -218,20 +206,20 @@ try {
 }
 
 ; A file missing for a moment.
-FileMove(g_filePath_Hotkey, g_filePath_Hotkey . ".away")
+FileMove(promptPath, promptPath . ".away")
 try {
     message := ExpectReadError(() => ConfigReadStrict("Prompts", ConfigReadPromptData), "A missing prompt file")
     AssertTrue(InStr(message, "not found"), "The message says the file was not found: " . message)
 } finally {
-    FileMove(g_filePath_Hotkey . ".away", g_filePath_Hotkey)
+    FileMove(promptPath . ".away", promptPath)
 }
 
 ; A section too large for Windows reads whole.
 big := "`n[Numpad5]`n"
 loop 700
     big .= "Title" . A_Index . "=" . StrReplace(Format("{:100}", ""), " ", "x") . "`n"
-beforeBig := ConfigReadFileText(g_filePath_Hotkey)
-FileAppend(big, g_filePath_Hotkey)
+beforeBig := ConfigReadFileText(promptPath)
+FileAppend(big, promptPath)
 AssertTrue(StrLen(big) > 70000, "The oversized section is over the Windows read limit")
 AssertEqual(ConfigReadPromptData()[5].Length, 0, "Why: Windows reads the oversized slot as empty")
 AssertEqual(ConfigReadStrict("Prompts", ConfigReadPromptData)[5].Length, 700, "A strict read returns the oversized slot whole")
@@ -242,8 +230,8 @@ try ConfigWritePromptData(ConfigReadStrict("Prompts", ConfigReadPromptData))
 catch Error as err
     refused := err.Message
 AssertTrue(InStr(refused, "slot"), "Saving the oversized slot is refused, not emptied: " . refused)
-FileDelete(g_filePath_Hotkey)
-FileAppend(beforeBig, g_filePath_Hotkey, "UTF-16")
+FileDelete(promptPath)
+FileAppend(beforeBig, promptPath, "UTF-16")
 
 ; A held catalog says it cannot be read, rather than that it is no catalog.
 catalogPath := g_targetFolder . "Held.swiftdeck"
@@ -263,18 +251,18 @@ ConfigWriteHotstringData(custom, ["Group_Space_StrictTest"])
 LoadHotstrings(false)
 before := g_registeredHotstrings.Length
 AssertEqual(before, 1, "The test hotstring is registered")
-held := FileOpen(g_filePath_Hotstring, "rw -rwd")
+held := FileOpen(hotstringPath, "rw -rwd")
 try {
     ExpectReadError(() => LoadHotstrings(false), "Reloading hotstrings from a held file")
 } finally {
     held.Close()
 }
 AssertEqual(g_registeredHotstrings.Length, before, "The running hotstrings were kept")
-FileMove(g_filePath_Hotstring, g_filePath_Hotstring . ".away")
+FileMove(hotstringPath, hotstringPath . ".away")
 try {
     ExpectReadError(() => LoadHotstrings(false), "Reloading hotstrings while the file is missing for a moment")
 } finally {
-    FileMove(g_filePath_Hotstring . ".away", g_filePath_Hotstring)
+    FileMove(hotstringPath . ".away", hotstringPath)
 }
 AssertEqual(g_registeredHotstrings.Length, before, "The running hotstrings were kept while the file was missing")
 for spec in g_registeredHotstrings
@@ -282,10 +270,10 @@ for spec in g_registeredHotstrings
 
 ; One damaged count must not keep a reader busy: the walk is capped, and the
 ; real entries are still found.
-damaged := StrReplace(ConfigReadFileText(g_filePath_Hotstring), "ItemCount=1", "ItemCount=999999999")
+damaged := StrReplace(ConfigReadFileText(hotstringPath), "ItemCount=1", "ItemCount=999999999")
 AssertTrue(InStr(damaged, "ItemCount=999999999"), "The hotstring file has a damaged count to test with")
-FileDelete(g_filePath_Hotstring)
-FileAppend(damaged, g_filePath_Hotstring, "UTF-16")
+FileDelete(hotstringPath)
+FileAppend(damaged, hotstringPath, "UTF-16")
 started := A_TickCount
 damagedRead := ConfigReadStrict("Hotstrings", ConfigReadHotstringData)
 AssertTrue(A_TickCount - started < 3000, "A damaged count is read within 3 s, took " . (A_TickCount - started) . " ms")

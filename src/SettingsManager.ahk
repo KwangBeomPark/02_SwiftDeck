@@ -5,9 +5,33 @@
 ; %LOCALAPPDATA%\Programs\SwiftDeck\UserSetting\config.ini
 #Include AtomicSettings.ahk
 
-global CONFIG_DIR := A_ScriptDir "\UserSetting"
-global CONFIG_FILE := CONFIG_DIR "\config.ini"
+; Single source of truth for active UserSetting paths. Entry scripts may set
+; g_targetFolder before including this file; tests call SettingsSetStoragePaths().
+if !IsSet(g_targetFolder)
+    global g_targetFolder := A_ScriptDir "\UserSetting\"
+global CONFIG_DIR := ""
+global CONFIG_FILE := ""
 global REG_PATH := "HKCU\Software\SwiftDeck"
+
+SettingsSetStoragePaths(targetFolder, regPath := "") {
+    global g_targetFolder, CONFIG_DIR, CONFIG_FILE, REG_PATH
+    localFile := "config.ini"
+    normalized := StrReplace(Trim(targetFolder), "/", "\")
+    if (normalized == "")
+        normalized := A_ScriptDir "\UserSetting\"
+    if RegExMatch(normalized, "^[A-Za-z]:\\*$") {
+        g_targetFolder := SubStr(normalized, 1, 2) . "\"
+        CONFIG_DIR := g_targetFolder
+    } else {
+        CONFIG_DIR := RTrim(normalized, "\")
+        g_targetFolder := CONFIG_DIR . "\"
+    }
+    CONFIG_FILE := g_targetFolder . localFile
+    if (regPath != "")
+        REG_PATH := regPath
+}
+
+SettingsSetStoragePaths(g_targetFolder)
 
 GetSettingSection(key) {
     switch key {
@@ -88,11 +112,6 @@ SafeWriteLocalSetting(value, key) {
     } catch {
         return false
     }
-}
-
-; Backward-compatibility wrapper for existing SafeRegWriteString calls
-SafeRegWriteString(value, regPath, valueName) {
-    return SafeWriteLocalSetting(value, valueName)
 }
 
 DeleteLegacyStartupRegistry() {

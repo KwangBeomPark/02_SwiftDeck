@@ -6,23 +6,8 @@
 ; tab's next save. A list save now passes the fingerprint of the sections it
 ; rewrites, as last read, and is refused when the file no longer holds them.
 
-global g_targetFolder := A_Temp . "\swiftdeck-stale-tests-" . DllCall("GetCurrentProcessId") . "-" . A_TickCount . "\"
-global g_fileName_Folder := "App02_01FavFolderSetting_v2_DoNotDelete.ini"
-global g_fileName_Hotkey := "App02_02HotkeySetting_v2_DoNotDelete.ini"
-global g_fileName_Hotstring := "App02_03HotstringSetting_DoNotDelete.ini"
-global g_fileName_KeyRemap := "App02_04KeyRemap_DoNotDelete.ini"
-global g_filePath_Folder := g_targetFolder . g_fileName_Folder
-global g_filePath_Hotkey := g_targetFolder . g_fileName_Hotkey
-global g_filePath_Hotstring := g_targetFolder . g_fileName_Hotstring
-global g_filePath_KeyRemap := g_targetFolder . g_fileName_KeyRemap
-global g_registeredHotstrings := []
-global g_registeredKeyRemaps := Map()
-global g_appVersion := "stale-tests"
-
 #Include ..\src\lib\Config.ahk
-global CONFIG_DIR := RTrim(g_targetFolder, "\")
-global CONFIG_FILE := g_targetFolder . "config.ini"
-global REG_PATH := "HKCU\Software\SwiftDeck-Tests-NoUserSettings\" . DllCall("GetCurrentProcessId")
+TestInitSettingsEnv("stale-tests")
 
 ExpectChanged(fn, label) {
     raised := ""
@@ -71,13 +56,14 @@ AssertEqual(ConfigReadPromptSlotNames()[3], "Renamed meanwhile", "And the slot n
 
 ; A file that disappeared is not created again from the tab's list.
 read := ConfigReadForSave("Prompts", ConfigReadPromptData)
-FileMove(g_filePath_Hotkey, g_filePath_Hotkey . ".away")
+promptPath := GetConfigPath("Prompts")
+FileMove(promptPath, promptPath . ".away")
 try {
     message := ExpectChanged(() => ConfigWritePromptData(read.Data, , read.Fingerprint), "Saving to a removed prompt file")
     AssertTrue(InStr(message, "removed"), "The message says the file was removed: " . message)
-    AssertTrue(!FileExist(g_filePath_Hotkey), "No new prompt file was created")
+    AssertTrue(!FileExist(promptPath), "No new prompt file was created")
 } finally {
-    FileMove(g_filePath_Hotkey . ".away", g_filePath_Hotkey)
+    FileMove(promptPath . ".away", promptPath)
 }
 
 ; Without a fingerprint (catalogs), a save behaves as before.
@@ -142,7 +128,7 @@ try {
 }
 
 ; A hotstring file holding only [Meta] is still checked.
-SettingsWriteText(g_filePath_Hotstring, "[Meta]`r`nSchemaVersion=4`r`n")
+SettingsWriteText(GetConfigPath("Hotstrings"), "[Meta]`r`nSchemaVersion=4`r`n")
 read := ConfigReadForSave("Hotstrings", ConfigReadHotstringData)
 AssertTrue(read.Fingerprint != "", "A file with no groups still has a fingerprint")
 outside := ConfigReadHotstringData()
@@ -206,8 +192,9 @@ try SettingsWriteIniValues(GetConfigPath("KeyRemaps"), [{ Section: "Remaps", Sec
 catch
     failedSwap := true
 AssertTrue(failedSwap, "The swap fails when the file is gone")
-AssertTrue(!FileExist(g_filePath_KeyRemap), "No key remap file was created")
-FileMove(g_filePath_KeyRemap . ".gone", g_filePath_KeyRemap)
+keyRemapPath := GetConfigPath("KeyRemaps")
+AssertTrue(!FileExist(keyRemapPath), "No key remap file was created")
+FileMove(keyRemapPath . ".gone", keyRemapPath)
 
 ; A save reports what it wrote, from the copy that became the file, so the
 ; tab does not read the file again and take a later change for its own.

@@ -35,4 +35,4 @@
 
 `gemini-3.8-flash-high`, effort high의 내용 있는 설계 검토를 61.67초에 받았습니다. Map CaseSense·compiled guard와 정책/인증서/오프라인 실패 안내를 확인했고, 기존 도구를 재사용하는 최소 PS helper를 택했습니다. 광범위 Win32 인증 라이브러리 도입은 하지 않았습니다. CLI 시간 단위 오류 1회와 stdout 인코딩 수집 실패 1회는 완료로 계산하지 않았습니다. 원문: `build/standardization/agy/release-parser-review-cd48945a3df14f4aa15613d459d1d834.json`. 계정 크레딧 차감·절약은 확인하지 않았습니다.
 
-[루트 체크리스트](../RELEASE_CHECKLIST.md)에 현재 release.ps1의 환경변수/인자와 별도 게시 명령을 정리했습니다. 승인 clean main → 사용자 관리자 서명 세션에서 release → 실제 새 서명/앱/실행 중 업그레이드 검수 → 같은 커밋 별도 push → publish 순서입니다.
+[루트 체크리스트](../../RELEASE_CHECKLIST.md)에 현재 release.ps1의 환경변수/인자와 별도 게시 명령을 정리했습니다. 승인 clean main → 사용자 관리자 서명 세션에서 release → 실제 새 서명/앱/실행 중 업그레이드 검수 → 같은 커밋 별도 push → publish 순서입니다.

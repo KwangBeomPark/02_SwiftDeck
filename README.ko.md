@@ -207,7 +207,7 @@ release/  서명한 App02 설치 파일 한 개, SHA256SUMS.txt와 build-manifes
 
 
 공통 설치·설정·배포 정비의 기준과 현재 예외는 [6개 앱 공통 정비 기준](docs/SUITE_STANDARDIZATION.md)을 참고하세요.
-[배포·업그레이드 2단계 검수](docs/STANDARDIZATION_PHASE2_REVIEW.md)에 서명·스테이징·별칭 동일성·기존 배포물 보존 및 남은 실제 Windows 검증을 기록했습니다. 로컬 빌드는 `dist/` 또는 `build/`, 공식 반영은 검증된 서명 절차를 사용합니다.
+[배포·업그레이드 2단계 검수](docs/history/STANDARDIZATION_PHASE2_REVIEW.md)에 서명·스테이징·별칭 동일성·기존 배포물 보존 및 남은 실제 Windows 검증을 기록했습니다. 로컬 빌드는 `dist/` 또는 `build/`, 공식 반영은 검증된 서명 절차를 사용합니다.
 
 활성 설정은 실행 파일 또는 소스 진입점 옆 UserSetting의 config.ini(일반 단축키)와 기존 네 기능별 INI에 저장합니다. 이전 Roaming 원본은 검증 복사 후에도 보존하며 새 저장값이 우선합니다. Backup Saved에는 다섯 INI가 포함되고, 구버전 네 파일 백업의 일반 단축키도 Restore에서 복구합니다.
 

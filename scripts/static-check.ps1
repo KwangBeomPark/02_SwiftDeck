@@ -1,6 +1,8 @@
 # scripts/static-check.ps1 - Static quality and contract checks for SwiftDeck
 [CmdletBinding()]
-param()
+param(
+    [string]$AutoHotkeyPath = $env:AUTOHOTKEY_EXE_PATH
+)
 
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
@@ -20,14 +22,8 @@ Write-Host "Running static checks for SwiftDeck..." -ForegroundColor Cyan
 
 # 1. PowerShell Script Syntax Verification
 $psScripts = @(
-    (Join-Path $PSScriptRoot "Common.ps1"),
-    (Join-Path $PSScriptRoot "ReleaseSafety.ps1"),
-    (Join-Path $PSScriptRoot "normalize-eol.ps1"),
-    (Join-Path $PSScriptRoot "build.ps1"),
-    (Join-Path $PSScriptRoot "sign.ps1"),
-    (Join-Path $PSScriptRoot "publish.ps1"),
-    (Join-Path $PSScriptRoot "release.ps1"),
-    $PSCommandPath
+    (Get-ChildItem -Path $PSScriptRoot -Filter "*.ps1" -File | Sort-Object Name | Select-Object -ExpandProperty FullName)
+    (Get-ChildItem -Path (Join-Path $repoRoot "tests") -Filter "*.ps1" -File | Sort-Object Name | Select-Object -ExpandProperty FullName)
 )
 foreach ($scriptPath in $psScripts) {
     if (Test-Path -LiteralPath $scriptPath) {
@@ -86,12 +82,116 @@ if (Test-Path -LiteralPath $setupIssPath) {
 }
 
 # 5. AutoHotkey v2 Syntax Validation
-$baseAhk = "C:\Program Files\AutoHotkey\v2\AutoHotkey64.exe"
-if (Test-Path -LiteralPath $baseAhk) {
-    $validateRes = Invoke-Native $baseAhk @("/Validate", $mainPath)
-    Assert-Project ($validateRes.ExitCode -eq 0) "AutoHotkey syntax validation failed for src\SwiftDeck.ahk."
+$explicitAhk = $PSBoundParameters.ContainsKey('AutoHotkeyPath') -or (Test-Path env:AUTOHOTKEY_EXE_PATH)
+$baseAhk = $null
+if ($explicitAhk) {
+    if (-not [string]::IsNullOrWhiteSpace($AutoHotkeyPath) -and (Test-Path -LiteralPath $AutoHotkeyPath -PathType Leaf)) {
+        $baseAhk = $AutoHotkeyPath
+    } else {
+        Assert-Project $false "Specified AutoHotkey64.exe was not found: '$AutoHotkeyPath'"
+    }
 } else {
-    Write-Warning "AutoHotkey64.exe not found for syntax validation."
+    $ahkCandidates = @(
+        "C:\Program Files\AutoHotkey\v2\AutoHotkey64.exe",
+        (Join-Path $env:LOCALAPPDATA "Programs\AutoHotkey\v2\AutoHotkey64.exe")
+    )
+    $baseAhk = $ahkCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+    if ($null -eq $baseAhk) {
+        if ($env:GITHUB_ACTIONS -eq "true") {
+            Assert-Project $false "AutoHotkey64.exe was not found in CI for /Validate."
+        } else {
+            Write-Warning "AutoHotkey64.exe not found for syntax validation."
+        }
+    }
+}
+if ($null -ne $baseAhk) {
+    Write-Host "  Using AutoHotkey: $baseAhk"
+    $validateRes = Invoke-Native $baseAhk @("/ErrorStdOut", "/Validate", $mainPath)
+    $validateDetail = if ($validateRes.StdOut -or $validateRes.StdErr) { " ($($validateRes.StdOut + $validateRes.StdErr))" } else { "" }
+    Assert-Project ($validateRes.ExitCode -eq 0) "AutoHotkey syntax validation failed for src\SwiftDeck.ahk$validateDetail"
+}
+
+# 6. INI Filename Single-Location Check in src\
+$srcRoot = Join-Path $repoRoot "src"
+$iniRules = @(
+    @{ Pattern = 'App02_01FavFolderSetting_v2_DoNotDelete\.ini'; Allowed = 'src\lib\ConfigFiles.ahk' },
+    @{ Pattern = 'App02_02HotkeySetting_v2_DoNotDelete\.ini'; Allowed = 'src\lib\ConfigFiles.ahk' },
+    @{ Pattern = 'App02_03HotstringSetting_DoNotDelete\.ini'; Allowed = 'src\lib\ConfigFiles.ahk' },
+    @{ Pattern = 'App02_04KeyRemap_DoNotDelete\.ini'; Allowed = 'src\lib\ConfigFiles.ahk' },
+    @{ Pattern = '\bconfig\.ini\b'; Allowed = 'src\SettingsManager.ahk' }
+)
+$iniRuleCounts = @{}
+foreach ($rule in $iniRules) { $iniRuleCounts[$rule.Pattern] = 0 }
+$srcAhkFiles = Get-ChildItem -Path $srcRoot -Recurse -Filter "*.ahk" -File
+foreach ($ahkFile in $srcAhkFiles) {
+    $rel = $ahkFile.FullName.Substring($repoRoot.Length + 1).Replace('/', '\')
+    $codeLines = (Get-Content -LiteralPath $ahkFile.FullName) | Where-Object { $_ -notmatch '^\s*;' }
+    $codeText = $codeLines -join "`n"
+    foreach ($rule in $iniRules) {
+        $hitCount = [regex]::Matches($codeText, $rule.Pattern).Count
+        if ($hitCount -gt 0) {
+            $iniRuleCounts[$rule.Pattern] += $hitCount
+            if ($rel -ne $rule.Allowed) {
+                Assert-Project $false "INI filename matching '$($rule.Pattern)' must only appear in $($rule.Allowed), found in $rel"
+            }
+        }
+    }
+}
+foreach ($rule in $iniRules) {
+    Assert-Project ($iniRuleCounts[$rule.Pattern] -eq 1) "INI filename matching '$($rule.Pattern)' must appear exactly once across src\ (found $($iniRuleCounts[$rule.Pattern]))"
+}
+
+# 7. Codec Direct-I/O Guard
+$codecFiles = @(
+    'src\lib\ConfigFolders.ahk',
+    'src\lib\ConfigPrompts.ahk',
+    'src\lib\ConfigHotstrings.ahk',
+    'src\lib\ConfigKeyRemaps.ahk'
+)
+foreach ($relCodec in $codecFiles) {
+    $codecPath = Join-Path $repoRoot $relCodec
+    Assert-Project (Test-Path -LiteralPath $codecPath -PathType Leaf) "$relCodec does not exist."
+    if (Test-Path -LiteralPath $codecPath -PathType Leaf) {
+        $codecCode = ((Get-Content -LiteralPath $codecPath) | Where-Object { $_ -notmatch '^\s*;' }) -join "`n"
+        Assert-Project ($codecCode -notmatch '\b(IniRead|IniWrite|IniDelete|FileRead|FileExist|FileOpen|FileAppend|FileDelete|FileMove|FileCopy|DirCreate|DirDelete)\s*\(') `
+            "Codec module $relCodec must use ConfigStore helpers instead of direct Ini*/File*/Dir* I/O."
+    }
+}
+
+# 8. Include Reachability Check from src\SwiftDeck.ahk
+$visitedIncludes = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+$includeQueue = [Collections.Generic.Queue[string]]::new()
+$mainFull = [IO.Path]::GetFullPath($mainPath)
+$null = $visitedIncludes.Add($mainFull)
+$includeQueue.Enqueue($mainFull)
+while ($includeQueue.Count -gt 0) {
+    $currentFile = $includeQueue.Dequeue()
+    $currentDir = Split-Path -Parent $currentFile
+    $relCurrent = $currentFile.Substring($repoRoot.Length + 1).Replace('/', '\')
+    $lines = Get-Content -LiteralPath $currentFile
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        $line = $lines[$i]
+        if ($line -match '^\s*#Include(?:Again)?\s+(\*i\s+)?(.+?)\s*(?:;.*)?$') {
+            $isOptional = [bool]$Matches[1]
+            $incTarget = $Matches[2].Trim().Trim('"').Trim("'")
+            if ($incTarget -match '^<.*>$') { continue }
+            $candidate = if ([IO.Path]::IsPathRooted($incTarget)) { $incTarget } else { Join-Path $currentDir $incTarget }
+            $resolved = [IO.Path]::GetFullPath($candidate)
+            if (Test-Path -LiteralPath $resolved -PathType Leaf) {
+                if ($visitedIncludes.Add($resolved)) {
+                    $includeQueue.Enqueue($resolved)
+                }
+            } elseif (-not $isOptional) {
+                Assert-Project $false "Missing #Include target '$incTarget' in ${relCurrent}:$($i + 1)"
+            }
+        }
+    }
+}
+foreach ($ahkFile in $srcAhkFiles) {
+    $fullPath = [IO.Path]::GetFullPath($ahkFile.FullName)
+    if (-not $visitedIncludes.Contains($fullPath)) {
+        Write-Warning "Unreferenced .ahk file under src/: $($ahkFile.FullName.Substring($repoRoot.Length + 1))"
+    }
 }
 
 if ($failures.Count -gt 0) {

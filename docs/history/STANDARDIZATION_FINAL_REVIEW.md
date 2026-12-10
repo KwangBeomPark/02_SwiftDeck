@@ -19,7 +19,7 @@
 | 06 Stepwise | 설정 저장 실패·손상 보호, 실제 GUI/CLI 실행에 저장한 결과 폴더 적용, 사용자 지정 결과 경로 우선. 설정/결과 폴더 버튼을 실제 기능에 맞춤 | 매크로·외부 결과 위치·행별 실행/중단, 기존 installer 이름은 wrapper |
 | 07 EML Viewer | 명시 SMTP 25/빈 서버 값 보존. 손상 설정 자동 저장 차단. Roaming 이관은 검증된 임시 사본만 덮어쓰기 없이 반영. installer로 정의 통합, 명시 서명만 허용 | EML/MSG·첨부 원본, 설치 AppMutex·AppId·파일 연결, packaging 호환 진입점 |
 
-여섯 앱에 동일한 Windows PowerShell 백업/검증/새 폴더 복원 도구와 앱별 자료 범위를 제공했습니다. 기본 백업은 UserSetting 전체이며, 04 datasets·06 results 제외는 명시적인 SettingsOnly 옵션입니다. 외부 업무 파일은 자동 탐색하지 않습니다. 실행 중 앱·잠긴 파일·링크·ZIP 경로 탈출·중복/손상/다른 앱 백업을 거부합니다. 기존 활성 폴더를 자동 덮어쓰지 않습니다. [사용자 자료 계약](USER_DATA.md)을 따릅니다.
+여섯 앱에 동일한 Windows PowerShell 백업/검증/새 폴더 복원 도구와 앱별 자료 범위를 제공했습니다. 기본 백업은 UserSetting 전체이며, 04 datasets·06 results 제외는 명시적인 SettingsOnly 옵션입니다. 외부 업무 파일은 자동 탐색하지 않습니다. 실행 중 앱·잠긴 파일·링크·ZIP 경로 탈출·중복/손상/다른 앱 백업을 거부합니다. 기존 활성 폴더를 자동 덮어쓰지 않습니다. [사용자 자료 계약](../USER_DATA.md)을 따릅니다.
 
 공개 저장소의 UserSetting·환경 파일·개인 키 제외, 중립 SMTP fixture, 개인 서명 도구 경로 제거, 모든 앱의 공개 CODE_MAP/README 연결을 적용했습니다. 제품 이름·버전·AppId·설치 폴더·기존 단축키는 유지합니다. 04의 기존 미커밋 구조 메모는 원문을 보존하고 현재 역할 기준을 별도로 명시했습니다.
 
@@ -48,7 +48,7 @@ Python 합계 **1,090개 실행: 1,088개 통과·2개 제외, 별도 36 subtest
 
 ## 현재 게시본과 실제 설치 게이트
 
-[설치·업그레이드 합격표](INSTALL_UPGRADE_ACCEPTANCE.md)에 공개 자산 digest, 로컬 해시, 실제 Authenticode 및 ZIP 내부 EXE 검수와 미실행 시나리오를 기록했습니다.
+[설치·업그레이드 합격표](../INSTALL_UPGRADE_ACCEPTANCE.md)에 공개 자산 digest, 로컬 해시, 실제 Authenticode 및 ZIP 내부 EXE 검수와 미실행 시나리오를 기록했습니다.
 
 | 우선순위 | 아직 남은 배포 상태 | 처리 경계 |
 | --- | --- | --- |
@@ -67,4 +67,4 @@ Python 합계 **1,090개 실행: 1,088개 통과·2개 제외, 별도 36 subtest
 
 07 installer에 남아 있던 과거 배포 관련 파일 16개는 이동 전후 해시를 검증해 Git 제외 build/release-history/installer-legacy-32132f70113a45c09383faac9327362a에 보존했습니다. preserved-files.json에 원래 경로·크기·해시가 있습니다. 공식 release/ 파일 및 현재 설치는 그대로입니다. 공통 검수 fixture도 삭제하지 않고 Git 제외 build에 유지합니다.
 
-[공통 기준](SUITE_STANDARDIZATION.md), [각 앱의 상세 검수](STANDARDIZATION_PHASE3_5_REVIEW.md), [공개 코드 지도](CODE_MAP.md), [자료 백업](USER_DATA.md)를 함께 확인하세요. 재개 기준은 04 저장소 docs/STANDARDIZATION_PROGRESS.md입니다. 남은 실제 게이트를 완료로 표시하지 않고 사용자 키/인증 세션·기존 업무 자료·서명물·게시 버전을 보호합니다.
+[공통 기준](../SUITE_STANDARDIZATION.md), [각 앱의 상세 검수](STANDARDIZATION_PHASE3_5_REVIEW.md), [공개 코드 지도](../CODE_MAP.md), [자료 백업](../USER_DATA.md)를 함께 확인하세요. 재개 기준은 04 저장소 docs/STANDARDIZATION_PROGRESS.md입니다. 남은 실제 게이트를 완료로 표시하지 않고 사용자 키/인증 세션·기존 업무 자료·서명물·게시 버전을 보호합니다.

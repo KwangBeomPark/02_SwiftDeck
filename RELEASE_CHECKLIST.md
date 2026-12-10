@@ -17,7 +17,8 @@
 - [ ] 기존 사용자 변경을 포함한 미커밋 소스를 검토합니다. 구형 앱 이행 정책·버전·릴리스 노트·원본 변경 포함 여부를 검토하고 clean `main` 커밋을 확정합니다.
 - [ ] 실행 중인 앱/AHK 소스를 종료하고 활성 `UserSetting` 전체를 백업·검증합니다. `config.ini`와 즐겨찾기·프롬프트·텍스트 확장·리매핑의 네 INI를 포함하며, 기존 Roaming 설정/Backups는 별도 원본으로 보관합니다. [백업 안내](docs/USER_DATA.md).
 - [ ] AutoHotkey v2, Ahk2Exe, Inno Setup, Microsoft SignTool을 준비합니다. SimplySign 로그인·인증서 선택·PIN/OTP는 사용자가 직접 실행하는 서명 세션에서 처리합니다.
-- [ ] 현재 커밋의 정적 검사, AHK 7개 suite, 원자 저장/이관/복원 실패 보호, 백업과 릴리스 보호, 업데이트 파서·worker 검수를 다시 실행합니다. 이전 결과는 [3~5단계 검수](docs/STANDARDIZATION_PHASE3_5_REVIEW.md), [종합 검수](docs/STANDARDIZATION_FINAL_REVIEW.md)를 참고합니다. `SkipTests` 산출물은 공식 서명 입력으로 사용하지 않습니다.
+- [ ] 현재 커밋의 정적 검사(`scripts/static-check.ps1`), AHK 11개 suite(`tests/*Tests.ahk`), 4개 PowerShell 검증 스크립트(`tests/Test-ReleaseSafety.ps1`, `tests/Test-SignToolDiscovery.ps1`, `tests/Test-UpdateInstallerSignature.ps1`, `scripts/test_user_data_backup.ps1`)를 다시 실행합니다. 이전 결과는 [3~5단계 검수](docs/history/STANDARDIZATION_PHASE3_5_REVIEW.md), [종합 검수](docs/history/STANDARDIZATION_FINAL_REVIEW.md)를 참고합니다. `SkipTests` 산출물은 공식 서명 입력으로 사용하지 않습니다.
+- [ ] 구형/신규 업데이트 워커 회귀 검사를 별도 보존한 구형 EXE 및 격리 작업 폴더로 다시 실행합니다: `tests/Test-UpdateWorker.ps1 -OldExe <old.exe> -NewExe <new.exe> -WorkRoot <isolated-dir>`, `tests/Test-UpdateRollback.ps1 -OldExe <old.exe> -WorkRoot <isolated-dir>`.
 
 ```powershell
 # 승인 커밋 확정 후, 사용자 직접 실행 관리자 Windows PowerShell에서 실행
@@ -53,6 +54,6 @@ $env:SIGNTOOL_PATH = '<Microsoft SignTool 전체 경로>'
 
 ## 검수 근거와 남은 경계
 
-현재 소스의 자동 검수와 실제 미서명 설치 파일 컴파일 결과는 [릴리즈 준비 검수](docs/RELEASE_PREPARATION_20261009.md)에 기록합니다. Gemini High의 내용 있는 새 설계 검토 61.67초와 실패한 CLI 출력 수집을 구분했습니다. 과거 통과 기록은 이 변경의 통과로 대체하지 않습니다.
+현재 소스의 자동 검수와 실제 미서명 설치 파일 컴파일 결과는 [릴리즈 준비 검수](docs/history/RELEASE_PREPARATION_20261009.md)에 기록합니다. Gemini High의 내용 있는 새 설계 검토 61.67초와 실패한 CLI 출력 수집을 구분했습니다. 과거 통과 기록은 이 변경의 통과로 대체하지 않습니다.
 
 서명·설치·게시 명령은 사용자가 직접 실행합니다. 새 KSP 서명 성공, 실행 중 실제 업그레이드·제거, 새 GitHub 게시 완료는 아직 확인되지 않았습니다.
