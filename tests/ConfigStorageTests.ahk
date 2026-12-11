@@ -326,6 +326,55 @@ Run_() {
         SettingsSetStoragePaths(savedTarget, savedReg)
     }
 
+    ; Writing Unicode/emoji into an existing ANSI INI converts the copy to UTF-16 and re-parses intact.
+    cp0Text := "ascii"
+    for cand in ["éß", "한글값"] {
+        need := StrPut(cand, "CP0")
+        cb := Buffer(need, 0)
+        StrPut(cand, cb.Ptr, need, "CP0")
+        if (StrGet(cb, "CP0") == cand) {
+            cp0Text := cand
+            break
+        }
+    }
+    ansiIni := g_targetFolder . "probe-ansi.ini"
+    FileAppend("[Existing]`r`nplain=" . cp0Text . "`r`n[OldDrop]`r`nx=1`r`n", ansiIni, "CP0")
+    ansiVerifyCalls := 0
+    AnsiVerify(p, existed) {
+        ansiVerifyCalls++
+    }
+    SettingsWriteIniValues(ansiIni, [
+        { ClearSectionsExcept: ["Existing"] },
+        { Section: "Added", SectionText: "emoji=" . Chr(0x1F680) . Chr(0x00B7) . "`n" },
+        { Section: "General", Key: "Emoji", Value: Chr(0x1F680) . "abc" }
+    ], AnsiVerify)
+    ansiRaw := SettingsReadRawBytes(ansiIni)
+    Check(ansiRaw.Size >= 2 && NumGet(ansiRaw, 0, "UShort") == 0xFEFF, "ANSI INI converts to UTF-16 LE BOM on write")
+    Check(IniRead(ansiIni, "Existing", "plain", "") == cp0Text, "ANSI INI keeps existing CP0 non-ASCII entries intact")
+    Check(IniRead(ansiIni, "OldDrop", "x", "missing") == "missing", "ClearSectionsExcept removes unlisted ANSI sections")
+    Check(IniRead(ansiIni, "Added", "emoji", "") == Chr(0x1F680) . Chr(0x00B7), "SectionText preserves Unicode and emoji from ANSI base")
+    Check(IniRead(ansiIni, "General", "Emoji", "") == Chr(0x1F680) . "abc", "Key/Value write preserves Unicode and emoji from ANSI base")
+    prevCount := 0
+    loop files, ansiIni . ".prev.*"
+        prevCount++
+    Check(prevCount == 0, "Normal ANSI+verifyBase save leaves no .prev files behind")
+
+    ; Non-UTF-16 files with embedded NUL bytes are refused without losing bytes.
+    nulIni := g_targetFolder . "probe-nul.ini"
+    nulStream := FileOpen(nulIni, "w")
+    nulBuf := Buffer(10, 0)
+    StrPut("[A]`na=1", nulBuf.Ptr, 7, "CP0")
+    NumPut("UChar", 0, nulBuf, 7)
+    StrPut("b", nulBuf.Ptr + 8, 2, "CP0")
+    nulStream.RawWrite(nulBuf, 9)
+    nulStream.Close()
+    FileCopy(nulIni, nulIni . ".expect")
+    threwNul := false
+    try SettingsWriteIniValues(nulIni, [{ Section: "A", Key: "x", Value: "1" }])
+    catch
+        threwNul := true
+    Check(threwNul && ConfigFilesHaveSameBytes(nulIni, nulIni . ".expect"), "Embedded NUL bytes in ANSI INI are refused intact")
+
     try TestFinishDirectory(g_targetFolder)
     Log("")
     Log(g_failures ? ("RESULT: " . g_failures . " FAILURE(S)") : "RESULT: storage guards hold")

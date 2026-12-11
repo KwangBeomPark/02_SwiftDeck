@@ -350,8 +350,12 @@ class FolderManager {
             ConfigReportReadBlocked()
             return false
         }
+        overwroteWarning := ""
         try {
             written := FolderManager.WriteFolderItems(this.orderedItems, this.diskFingerprint)
+        } catch SettingsOverwroteConcurrentError as err {
+            written := err.Result
+            overwroteWarning := err.Message
         } catch Error as err {
             ; The file is unchanged by this save: show it as it is now, or, if
             ; it cannot be read either, the list last known to be on it.
@@ -382,7 +386,9 @@ class FolderManager {
         this.diskFingerprint := written.Fingerprint
         if IsSet(FolderMenuInvalidateCache)
             FolderMenuInvalidateCache()
-        if showFeedback
+        if (overwroteWarning != "")
+            MsgBox("⚠️ " . overwroteWarning, "Saved (Backup Preserved)", 262192)
+        else if showFeedback
             this.ShowAutoSaveFeedback()
         return true
     }

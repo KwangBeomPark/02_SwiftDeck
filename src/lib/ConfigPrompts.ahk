@@ -150,10 +150,11 @@ ConfigWritePromptData(promptData, slotNames := "", expectedFingerprint := "") {
     ; so a locked or cloud-synced file refuses the save whole instead of keeping
     ; some slots rewritten.
     changes := ConfigBuildPromptChanges(promptData)
+    fpScope := (slotNames is Map) ? "PromptsWithSlotNames" : "Prompts"
     if (slotNames is Map)
         changes.Push({ Section: "SlotNames", SectionText: ConfigBuildSlotNamesText(slotNames) })
-    return SettingsWriteIniValues(GetConfigPath("Prompts"), changes, ConfigSaveCheck("Prompts", expectedFingerprint),
-        ConfigDescribeWritten("Prompts"))
+    return SettingsWriteIniValues(GetConfigPath("Prompts"), changes, ConfigSaveCheck(fpScope, expectedFingerprint),
+        ConfigDescribeWritten(fpScope))
 }
 
 ; The changes that store promptData, shared by the prompt save and catalog files.
@@ -221,10 +222,14 @@ ConfigNormalizePromptSlotName(name) {
 
 ; Rewrites only [SlotNames], from what is on disk, so a name saved here cannot
 ; undo one changed in the file meanwhile. An empty name removes the slot's entry.
-ConfigWritePromptSlotName(slotNum, name) {
+ConfigWritePromptSlotName(slotNum, name, expectedFingerprint := "") {
     ; Strict: a failed read would otherwise erase every other slot's name.
-    names := ConfigReadStrict("Prompts", ConfigReadPromptSlotNames)
+    read := ConfigReadForSave("SlotNames", ConfigReadPromptSlotNames)
+    if (expectedFingerprint != "" && read.Fingerprint !== expectedFingerprint)
+        throw ConfigChangedError("The slot names were changed outside this window after they were read.")
+    names := read.Data
     names[slotNum] := ConfigNormalizePromptSlotName(name)
     ; Empty text deletes the section rather than leaving an empty header.
-    ConfigWriteSection("Prompts", "SlotNames", ConfigBuildSlotNamesText(names))
+    return SettingsWriteIniValues(GetConfigPath("Prompts"), [{ Section: "SlotNames", SectionText: ConfigBuildSlotNamesText(names) }],
+        ConfigSaveCheck("SlotNames", read.Fingerprint), ConfigDescribeWritten("SlotNames"))
 }

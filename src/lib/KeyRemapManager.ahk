@@ -456,8 +456,12 @@ class KeyRemapManager {
             ConfigReportReadBlocked()
             return false
         }
+        overwroteWarning := ""
         try {
             written := ConfigWriteKeyRemaps(this.localData, this.diskFingerprint)
+        } catch SettingsOverwroteConcurrentError as err {
+            written := err.Result
+            overwroteWarning := err.Message
         } catch Error as err {
             ; The file is unchanged by this save: show it as it is now, or, if
             ; it cannot be read either, the list last known to be on it.
@@ -500,7 +504,9 @@ class KeyRemapManager {
             this.applyWarning := "⚠️ Saved, but " . failedItems.Length . " key mapping(s) could not be activated: "
                 . FormatShortList(failedItems)
 
-        if showFeedback
+        if (overwroteWarning != "")
+            MsgBox("⚠️ " . overwroteWarning, "Saved (Backup Preserved)", 262192)
+        else if showFeedback
             this.ShowAutoSaveFeedback()
         return true
     }

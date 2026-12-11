@@ -237,5 +237,60 @@ AssertEqual(ConfigReadPromptData()[0][1].Title, "BaitPrompt", "Live prompt file 
 AssertEqual(ConfigReadPromptSlotNames()[0], "BaitSlotName", "Live slot names remain readable right after CatalogRead")
 AssertTrue(ConfigReadHotstringData().Data.Has("Group_Space_BaitGroup"), "Live hotstrings remain readable right after CatalogRead")
 
+; --- B2: CatalogWrite size cap (5,000 pass vs 5,001 / 1,000 groups refused) ---
+MakeBulkHotstrings(totalCount, groupCount) {
+    data := Map()
+    order := []
+    loop groupCount {
+        sec := "Group_Space_Bulk" . A_Index
+        data[sec] := []
+        order.Push(sec)
+    }
+    loop totalCount {
+        gIdx := Mod(A_Index - 1, groupCount) + 1
+        sec := order[gIdx]
+        data[sec].Push({ Key: "k" . A_Index, Val: "v" . A_Index, Mode: "" })
+    }
+    return { Data: data, GroupOrder: order }
+}
+cat5000 := g_targetFolder . "cat-5000.swiftdeck"
+CatalogWrite(cat5000, "Bulk5000", EmptySlots(), Map(), MakeBulkHotstrings(5000, 50))
+read5000 := CatalogRead(cat5000)
+AssertEqual(ConfigCountHotstringItems(read5000.Hotstrings), 5000, "CatalogWrite writes 5,000 hotstrings and CatalogRead accepts it")
+
+cat5001 := g_targetFolder . "cat-5001.swiftdeck"
+threw5001 := false
+try CatalogWrite(cat5001, "Bulk5001", EmptySlots(), Map(), MakeBulkHotstrings(5001, 51))
+catch
+    threw5001 := true
+AssertTrue(threw5001 && !FileExist(cat5001), "CatalogWrite refuses 5,001 hotstrings and leaves no file")
+
+cat999g := g_targetFolder . "cat-999g.swiftdeck"
+CatalogWrite(cat999g, "Bulk999G", EmptySlots(), Map(), MakeBulkHotstrings(999, 999))
+read999g := CatalogRead(cat999g)
+AssertEqual(read999g.Hotstrings.GroupOrder.Length, 999, "CatalogWrite writes 999 groups and CatalogRead accepts it")
+
+cat1000g := g_targetFolder . "cat-1000g.swiftdeck"
+threw1000g := false
+try CatalogWrite(cat1000g, "Bulk1000G", EmptySlots(), Map(), MakeBulkHotstrings(1000, 1000))
+catch
+    threw1000g := true
+AssertTrue(threw1000g && !FileExist(cat1000g), "CatalogWrite refuses 1,000 groups and leaves no file")
+
+; --- B1/B3: CatalogSaveCurrent(name, snapshot) and CatalogImport temp cleanup ---
+snapBefore := CatalogReadCurrentForSave()
+mutatedPrompts := ConfigReadPromptData()
+mutatedPrompts[0].Push({ Title: "MutatedLiveOnly", Msg: "Live" })
+ConfigWritePromptData(mutatedPrompts)
+snapSaved := CatalogSaveCurrent("SnapshotOnly", snapBefore)
+readSnapSaved := CatalogRead(snapSaved.Path)
+AssertTrue(!InStr(PromptText(readSnapSaved.Prompts), "MutatedLiveOnly"),
+    "CatalogSaveCurrent(name, snapshot) writes the captured snapshot instead of re-reading mutated live files")
+
+importStrayCount := 0
+loop files, CatalogGetFolder() . "*.import.*"
+    importStrayCount++
+AssertEqual(importStrayCount, 0, "CatalogImport leaves no temporary .import.* files behind")
+
 TestFinishDirectory(g_targetFolder)
 TestsPassed("Catalog")

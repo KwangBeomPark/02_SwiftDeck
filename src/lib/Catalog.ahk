@@ -171,9 +171,32 @@ CatalogCheckStorable(catalog) {
     ConfigBuildHotstringChanges(catalog.Hotstrings.Data, catalog.Hotstrings.GroupOrder)
 }
 
+CatalogCheckDataSize(hotstringData, subject := "This catalog") {
+    groupCount := 0
+    for groupSection in hotstringData.GroupOrder {
+        if hotstringData.Data.Has(groupSection)
+            groupCount++
+    }
+    if (groupCount > CatalogGetMaxGroups())
+        throw Error(subject . " lists more hotstring groups than SwiftDeck writes (" . CatalogGetMaxGroups() . ").")
+    total := 0
+    for groupSection in hotstringData.GroupOrder {
+        if !hotstringData.Data.Has(groupSection)
+            continue
+        for item in hotstringData.Data[groupSection] {
+            if (Trim(item.Key) != "" && Trim(item.Val) != "") {
+                total++
+                if (total > CatalogGetMaxHotstrings())
+                    throw Error(subject . " holds more hotstrings than SwiftDeck writes (" . CatalogGetMaxHotstrings() . ").")
+            }
+        }
+    }
+}
+
 ; Writes a catalog in one atomic write, replacing any file at path whole.
 ; The data is checked by the same rules as a save of the live settings.
-CatalogWrite(path, name, promptData, slotNames, hotstringData) {
+CatalogWrite(path, name, promptData, slotNames, hotstringData, sizeSubject := "This catalog") {
+    CatalogCheckDataSize(hotstringData, sizeSubject)
     changes := [{ ClearSectionsExcept: [] }]
     changes.Push({ Section: "Catalog", Key: "Format", Value: String(CatalogGetFormatVersion()) })
     changes.Push({ Section: "Catalog", Key: "Name", Value: HotstringEncodeIniValue(Trim(name)) })
@@ -189,7 +212,8 @@ CatalogWrite(path, name, promptData, slotNames, hotstringData) {
 ; Saves the user's current prompts and hotstrings as a catalog in the folder,
 ; which is what makes a switch reversible. It never replaces a catalog: a name
 ; already taken gets " (2)", " (3)" and so on. Returns { Path, Name }.
-CatalogSaveCurrent(name) {
+CatalogSaveCurrent(name, snapshot := "") {
+    current := IsObject(snapshot) ? snapshot : CatalogReadCurrentSettings()
     folder := CatalogGetFolder()
     ConfigEnsureDir(folder)
     finalName := name
@@ -208,8 +232,7 @@ CatalogSaveCurrent(name) {
         if !FileExist(path)
             break
     }
-    current := CatalogReadCurrentSettings()
-    CatalogWrite(path, finalName, current.Prompts, current.SlotNames, current.Hotstrings)
+    CatalogWrite(path, finalName, current.Prompts, current.SlotNames, current.Hotstrings, "Your current settings")
     return { Path: path, Name: finalName }
 }
 
@@ -226,21 +249,50 @@ CatalogReadCurrentSettings() {
     return ConfigReadStrict(["Prompts", "Hotstrings"], CatalogReadSettingsNow)
 }
 
+; Same strict snapshot together with save fingerprints so callers can guard
+; subsequent writes and rollbacks without re-reading shared files.
+CatalogReadCurrentForSave() {
+    promptsParsed := IniParseText(ConfigReadFileText(GetConfigPath("Prompts")))
+    hotstringsParsed := IniParseText(ConfigReadFileText(GetConfigPath("Hotstrings")))
+    content := ConfigReadParsed(Map("Prompts", promptsParsed, "Hotstrings", hotstringsParsed), CatalogReadSettingsNow)
+    return {
+        Prompts: content.Prompts,
+        SlotNames: content.SlotNames,
+        Hotstrings: content.Hotstrings,
+        PromptsFingerprint: ConfigListFingerprint(promptsParsed, "Prompts"),
+        PromptsWithSlotNamesFingerprint: ConfigListFingerprint(promptsParsed, "PromptsWithSlotNames"),
+        HotstringsFingerprint: ConfigListFingerprint(hotstringsParsed, "Hotstrings")
+    }
+}
+
 ; Where an imported file is kept: its own name, with the catalog extension.
 CatalogImportTarget(sourcePath) {
     SplitPath(sourcePath, , , , &baseName)
     return CatalogGetFolder() . CatalogSafeFileName(baseName) . "." . CatalogGetExtension()
 }
 
-; Copies a received catalog into the folder after reading it whole, so a
-; damaged or foreign file is refused before it is kept. The caller decides
-; whether an existing catalog of the same name may be replaced.
+; Copies a received catalog into a sibling temp file first, validates that copy
+; whole with CatalogRead, and commits atomically so a damaged, foreign, or
+; mid-sync modified source can never corrupt or bypass validation.
 CatalogImport(sourcePath, targetPath) {
-    CatalogRead(sourcePath)
-    if (StrLower(sourcePath) == StrLower(targetPath))
+    if (StrLower(sourcePath) == StrLower(targetPath)) {
+        CatalogRead(sourcePath)
         return targetPath
-    ConfigEnsureDir(CatalogGetFolder())
-    ConfigCopyFileSafely(sourcePath, targetPath)
+    }
+    SplitPath(targetPath, , &targetDir)
+    ConfigEnsureDir(targetDir)
+    temp := SettingsTempPath(targetPath, "import")
+    try {
+        FileCopy(sourcePath, temp, false)
+        try FileSetAttrib("-R", temp)
+        if !ConfigFilesHaveSameBytes(sourcePath, temp)
+            throw Error("Cannot verify imported catalog copy: " . sourcePath)
+        CatalogRead(temp)
+        SettingsCommitTemp(temp, targetPath)
+    } finally {
+        if FileExist(temp)
+            try FileDelete(temp)
+    }
     return targetPath
 }
 

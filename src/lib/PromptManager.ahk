@@ -25,6 +25,7 @@ class PromptManager {
             this.localData[A_Index - 1] := []
         this.lastGood := ConfigCloneData(this.localData)
         this.slotNames := ""
+        this.slotNamesFingerprint := ""
         try this.TakeDiskData(PromptManager.ReadDiskData())
         if !IsObject(this.slotNames)
             this.slotNames := ConfigReadPromptSlotNames()
@@ -46,6 +47,8 @@ class PromptManager {
         this.slotNames := result.Data.Names
         this.lastGood := ConfigCloneData(result.Data.Prompts)
         this.diskFingerprint := result.Fingerprint
+        if result.HasOwnProp("Parsed")
+            this.slotNamesFingerprint := ConfigListFingerprint(result.Parsed, "SlotNames")
         this.diskEncoding := result.Data.Encoding
         this.readOk := true
     }
@@ -328,6 +331,8 @@ class PromptManager {
             latest := read.Data.Prompts
             onDisk := ConfigCloneData(latest)
             this.slotNames := read.Data.Names
+            if read.HasOwnProp("Parsed")
+                this.slotNamesFingerprint := ConfigListFingerprint(read.Parsed, "SlotNames")
             this.diskEncoding := read.Data.Encoding
             this.UpdateSlotChoices()
             if !PromptApplyEdit(latest, currNum, targetNum, isEdit, editIdx, origTitle, origMsg, t, m) {
@@ -445,6 +450,10 @@ class PromptManager {
     }
 
     RenameSlot(guiObj) {
+        if !this.readOk {
+            ConfigReportReadBlocked()
+            return
+        }
         slotNum := this.CurrentSlotNum()
         oldName := this.slotNames[slotNum]
         maxLength := ConfigGetMaxPromptSlotNameLength()
@@ -462,15 +471,36 @@ class PromptManager {
             return
         }
 
+        overwroteWarning := ""
         try {
-            ConfigWritePromptSlotName(slotNum, newName)
+            written := ConfigWritePromptSlotName(slotNum, newName, this.slotNamesFingerprint)
+        } catch SettingsOverwroteConcurrentError as err {
+            written := err.Result
+            overwroteWarning := err.Message
+        } catch ConfigChangedError {
+            reloaded := true
+            try this.ReloadFromDisk()
+            catch
+                reloaded := false
+            if (!reloaded)
+                this.UpdateSlotChoices()
+            this.RefreshList()
+            if (reloaded)
+                ConfigReportChangedOutside()
+            else
+                MsgBox("❌ The slot name could not be saved because the file changed and could not be reloaded.", "Save Failed", 262160)
+            return
         } catch Error as err {
             MsgBox("❌ The slot name could not be saved.`n`nError: " . err.Message, "Save Failed", 262160)
             return
         }
-        this.slotNames := ConfigReadPromptSlotNames()
+        try this.slotNames := ConfigReadParsed(Map("Prompts", written.Parsed), ConfigReadPromptSlotNames)
+        this.slotNamesFingerprint := written.Fingerprint
         this.UpdateSlotChoices()
-        this.ShowAutoSaveFeedback(newName == "" ? "✅ Slot name removed" : "✅ Slot name saved")
+        if (overwroteWarning != "")
+            MsgBox("⚠️ " . overwroteWarning, "Saved (Backup Preserved)", 262192)
+        else
+            this.ShowAutoSaveFeedback(newName == "" ? "✅ Slot name removed" : "✅ Slot name saved")
     }
 
     RefreshList(targetIdx := 0) {
@@ -558,8 +588,12 @@ class PromptManager {
             ConfigReportReadBlocked()
             return false
         }
+        overwroteWarning := ""
         try {
             written := ConfigWritePromptData(this.localData, , this.diskFingerprint)
+        } catch SettingsOverwroteConcurrentError as err {
+            written := err.Result
+            overwroteWarning := err.Message
         } catch Error as err {
             ; The file is unchanged by this save: show it as it is now, or, if
             ; it cannot be read either, the list last known to be on it.
@@ -594,7 +628,11 @@ class PromptManager {
         }
         this.lastGood := ConfigCloneData(this.localData)
         this.diskFingerprint := written.Fingerprint
-        if showFeedback
+        if written.HasOwnProp("Parsed")
+            this.slotNamesFingerprint := ConfigListFingerprint(written.Parsed, "SlotNames")
+        if (overwroteWarning != "")
+            MsgBox("⚠️ " . overwroteWarning, "Saved (Backup Preserved)", 262192)
+        else if showFeedback
             this.ShowAutoSaveFeedback()
         return true
     }

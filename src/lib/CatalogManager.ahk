@@ -229,7 +229,7 @@ class CatalogManager {
         try {
             ; Kept to put the prompts back if the hotstrings cannot be saved;
             ; the plan works on copies and leaves this as read.
-            mine := CatalogReadCurrentSettings()
+            mine := CatalogReadCurrentForSave()
             myPrompts := mine.Prompts
             plan := CatalogPlanAdd(myPrompts, mine.Hotstrings, this.current, picks, promptSlot)
         } catch Error as err {
@@ -243,10 +243,15 @@ class CatalogManager {
         }
 
         ; Prompts and hotstrings are two files. If the second cannot be saved,
-        ; the first is put back, so the add happens whole or not at all.
+        ; the first is put back using its new fingerprint, so the add happens whole or not at all.
+        writtenPrompts := ""
+        keptBackups := []
         if (plan.AddedPrompts > 0) {
             try {
-                ConfigWritePromptData(plan.Prompts)
+                writtenPrompts := ConfigWritePromptData(plan.Prompts, , mine.PromptsFingerprint)
+            } catch SettingsOverwroteConcurrentError as err {
+                writtenPrompts := err.Result
+                keptBackups.Push(err.KeptBackup)
             } catch Error as err {
                 MsgBox("❌ Nothing was added: the prompts could not be saved.`n`nError: " . err.Message, "Add to Mine", 262160)
                 return
@@ -254,19 +259,24 @@ class CatalogManager {
         }
         if (plan.AddedHotstrings > 0) {
             try {
-                ConfigWriteHotstringData(plan.Hotstrings.Data, plan.Hotstrings.GroupOrder)
+                ConfigWriteHotstringData(plan.Hotstrings.Data, plan.Hotstrings.GroupOrder, mine.HotstringsFingerprint)
+            } catch SettingsOverwroteConcurrentError as err {
+                keptBackups.Push(err.KeptBackup)
             } catch Error as err {
                 undone := true
                 if (plan.AddedPrompts > 0) {
-                    try ConfigWritePromptData(myPrompts)
+                    try ConfigWritePromptData(myPrompts, , writtenPrompts.Fingerprint)
+                    catch SettingsOverwroteConcurrentError as rbErr
+                        keptBackups.Push(rbErr.KeptBackup)
                     catch
                         undone := false
                 }
                 this.AfterOwnSettingsChanged()
+                backupNote := keptBackups.Length > 0 ? "`n`nOverwritten copy kept at:`n" . StrJoin(keptBackups, "`n") : ""
                 MsgBox((undone
                     ? "❌ Nothing was added: the hotstrings could not be saved."
                     : "⚠️ The prompts were added, but the hotstrings could not be saved.")
-                    . "`n`nError: " . err.Message, "Add to Mine", 262160)
+                    . "`n`nError: " . err.Message . backupNote, "Add to Mine", 262160)
                 return
             }
         }
@@ -279,6 +289,9 @@ class CatalogManager {
             message .= "`nKept your own: " . FormatShortList(plan.Skipped)
         if (failed.Length > 0)
             message := "⚠️ Added, but " . failed.Length . " hotstring(s) could not be activated: " . FormatShortList(failed)
+        if (keptBackups.Length > 0)
+            MsgBox("⚠️ Added to your settings, but a file had just changed outside this window.`n`nOverwritten copy kept at:`n" . StrJoin(keptBackups, "`n"),
+                "Add to Mine", 262192)
         ShowFeedbackToolTip(message, 4000)
     }
 
@@ -295,17 +308,22 @@ class CatalogManager {
             return
 
         try {
-            previous := CatalogReadCurrentSettings()
+            previous := CatalogReadCurrentForSave()
             previousPrompts := previous.Prompts
             previousNames := previous.SlotNames
-            backupName := CatalogSaveCurrent("My settings " . FormatTime(A_Now, "yyyy-MM-dd HH.mm.ss")).Name
+            backupName := CatalogSaveCurrent("My settings " . FormatTime(A_Now, "yyyy-MM-dd HH.mm.ss"), previous).Name
         } catch Error as err {
             MsgBox("❌ Nothing was switched: your current settings could not be saved first.`n`nError: " . err.Message,
                 "Switch Catalog", 262160)
             return
         }
+        keptBackups := []
+        writtenPrompts := ""
         try {
-            ConfigWritePromptData(catalog.Prompts, catalog.SlotNames)
+            writtenPrompts := ConfigWritePromptData(catalog.Prompts, catalog.SlotNames, previous.PromptsWithSlotNamesFingerprint)
+        } catch SettingsOverwroteConcurrentError as err {
+            writtenPrompts := err.Result
+            keptBackups.Push(err.KeptBackup)
         } catch Error as err {
             this.RefreshCatalogs(catalog.Info.Path)
             MsgBox("❌ Nothing was switched: the prompts could not be saved.`n`nError: " . err.Message,
@@ -313,25 +331,33 @@ class CatalogManager {
             return
         }
         try {
-            ConfigWriteHotstringData(catalog.Hotstrings.Data, catalog.Hotstrings.GroupOrder)
+            ConfigWriteHotstringData(catalog.Hotstrings.Data, catalog.Hotstrings.GroupOrder, previous.HotstringsFingerprint)
+        } catch SettingsOverwroteConcurrentError as err {
+            keptBackups.Push(err.KeptBackup)
         } catch Error as err {
-            ; Put the prompts back, so the switch happens whole or not at all.
+            ; Put the prompts back using the post-write fingerprint, so the switch happens whole or not at all.
             undone := true
-            try ConfigWritePromptData(previousPrompts, previousNames)
+            try ConfigWritePromptData(previousPrompts, previousNames, writtenPrompts.Fingerprint)
+            catch SettingsOverwroteConcurrentError as rbErr
+                keptBackups.Push(rbErr.KeptBackup)
             catch
                 undone := false
             this.AfterOwnSettingsChanged()
             this.RefreshCatalogs(catalog.Info.Path)
+            backupNote := keptBackups.Length > 0 ? "`n`nOverwritten copy kept at:`n" . StrJoin(keptBackups, "`n") : ""
             MsgBox((undone
                 ? "❌ Nothing was switched: the hotstrings could not be saved."
                 : "⚠️ The prompts were switched, but the hotstrings could not be saved.`n`n"
                     . "Your previous settings are in the catalog '" . backupName . "'.")
-                . "`n`nError: " . err.Message, "Switch Catalog", 262160)
+                . "`n`nError: " . err.Message . backupNote, "Switch Catalog", 262160)
             return
         }
 
         failed := this.AfterOwnSettingsChanged()
         this.RefreshCatalogs(catalog.Info.Path)
+        if (keptBackups.Length > 0)
+            MsgBox("⚠️ Switched to '" . name . "', but a file had just changed outside this window.`n`nOverwritten copy kept at:`n" . StrJoin(keptBackups, "`n"),
+                "Switch Catalog", 262192)
         ShowFeedbackToolTip(failed.Length > 0
             ? "⚠️ Switched, but " . failed.Length . " hotstring(s) could not be activated: " . FormatShortList(failed)
             : "✅ Switched to '" . name . "'. Your previous settings are saved as '" . backupName . "'.", 5000)

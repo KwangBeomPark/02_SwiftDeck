@@ -100,6 +100,12 @@ ConfigReadParsed(parsedByName, reader) {
 class ConfigChangedError extends Error {
 }
 
+ConfigResolveFileKey(scopeName) {
+    if (scopeName == "SlotNames" || scopeName == "PromptsWithSlotNames")
+        return "Prompts"
+    return scopeName
+}
+
 ; The sections a list save rewrites, as parsed reads them. A settings tab
 ; keeps this from its last read and the save compares it with the file, so
 ; sections the save does not touch (slot names, the manual language, Meta)
@@ -115,6 +121,13 @@ ConfigListFingerprint(parsed, configName) {
                 names.Push("Numpad" . (A_Index - 1))
             ; Decides how the slots read, and the save writes it.
             text .= "PromptEncoding=" . IniTextReadValue(parsed, "Meta", "PromptEncoding", Chr(0x1F)) . "`n"
+        case "PromptsWithSlotNames":
+            loop 10
+                names.Push("Numpad" . (A_Index - 1))
+            names.Push("SlotNames")
+            text .= "PromptEncoding=" . IniTextReadValue(parsed, "Meta", "PromptEncoding", Chr(0x1F)) . "`n"
+        case "SlotNames":
+            names.Push("SlotNames")
         case "Folders":
             names.Push("FolderMenu")
         case "KeyRemaps":
@@ -139,12 +152,13 @@ ConfigListFingerprint(parsed, configName) {
     return text
 }
 
-; A strict read for a settings tab: { Data: reader(), Fingerprint }, both from
-; one read of the file.
+; A strict read for a settings tab: { Data: reader(), Fingerprint, Parsed }, all
+; from one read of the file.
 ConfigReadForSave(configName, reader) {
-    parsed := IniParseText(ConfigReadFileText(GetConfigPath(configName)))
-    data := ConfigReadParsed(Map(configName, parsed), reader)
-    return { Data: data, Fingerprint: ConfigListFingerprint(parsed, configName) }
+    fileKey := ConfigResolveFileKey(configName)
+    parsed := IniParseText(ConfigReadFileText(GetConfigPath(fileKey)))
+    data := ConfigReadParsed(Map(fileKey, parsed), reader)
+    return { Data: data, Fingerprint: ConfigListFingerprint(parsed, configName), Parsed: parsed }
 }
 
 ; What a list writer hands SettingsWriteIniValues when the caller passed the

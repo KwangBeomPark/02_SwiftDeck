@@ -227,5 +227,75 @@ parsed := IniParseText("[Meta]`nSchemaVersion=4`n[Groups]`nCount=1`n[Group001]`n
 fp := ConfigListFingerprint(parsed, "Hotstrings")
 AssertTrue(InStr(fp, "[Groups]") && InStr(fp, "[Group001]") && !InStr(fp, "[Meta]"), "The hotstring fingerprint is every section but Meta")
 
+; --- SlotNames & PromptsWithSlotNames fingerprints ---
+slotRead := ConfigReadForSave("SlotNames", ConfigReadPromptSlotNames)
+ConfigWritePromptSlotName(4, "OutsideName")
+ExpectChanged(() => ConfigWritePromptSlotName(4, "TabName", slotRead.Fingerprint), "Stale slot name write refuses when [SlotNames] changed")
+AssertEqual(ConfigReadPromptSlotNames()[4], "OutsideName", "Outside slot name change is preserved")
+slotReadFresh := ConfigReadForSave("SlotNames", ConfigReadPromptSlotNames)
+slotWritten := ConfigWritePromptSlotName(4, "TabName", slotReadFresh.Fingerprint)
+AssertEqual(ConfigReadPromptSlotNames()[4], "TabName", "Fresh slot name fingerprint writes cleanly")
+AssertTrue(slotWritten.Fingerprint != "", "Slot name write returns updated fingerprint")
+
+combinedRead := ConfigReadForSave("PromptsWithSlotNames", ConfigReadPromptData)
+ConfigWritePromptSlotName(6, "ChangedSlot6")
+ExpectChanged(() => ConfigWritePromptData(combinedRead.Data, ConfigReadPromptSlotNames(), combinedRead.Fingerprint),
+    "PromptsWithSlotNames refuses save when [SlotNames] changed")
+combinedFresh := ConfigReadForSave("PromptsWithSlotNames", ConfigReadPromptData)
+combinedWritten := ConfigWritePromptData(combinedFresh.Data, ConfigReadPromptSlotNames(), combinedFresh.Fingerprint)
+AssertTrue(combinedWritten.Fingerprint != "", "PromptsWithSlotNames succeeds with fresh fingerprint")
+
+; Two-step write + rollback via writtenPrompts.Fingerprint (CatalogManager pattern).
+stepBefore := ConfigReadForSave("Prompts", ConfigReadPromptData)
+stepNew := ConfigCloneData(stepBefore.Data)
+stepNew[0].Push({ Title: "TempStep", Msg: "step" })
+stepWritten := ConfigWritePromptData(stepNew, , stepBefore.Fingerprint)
+ConfigWritePromptData(stepBefore.Data, , stepWritten.Fingerprint)
+AssertTrue(!InStr(PromptTitles(0), "[TempStep]"), "Rollback via writtenPrompts.Fingerprint restores prior prompts")
+
+stepBefore2 := ConfigReadForSave("Prompts", ConfigReadPromptData)
+stepNew2 := ConfigCloneData(stepBefore2.Data)
+stepNew2[0].Push({ Title: "TempStep2", Msg: "step2" })
+stepWritten2 := ConfigWritePromptData(stepNew2, , stepBefore2.Fingerprint)
+outsideEdit := ConfigReadPromptData()
+outsideEdit[1].Push({ Title: "OutsideBeforeRollback", Msg: "ext" })
+ConfigWritePromptData(outsideEdit)
+ExpectChanged(() => ConfigWritePromptData(stepBefore2.Data, , stepWritten2.Fingerprint),
+    "Rollback with writtenPrompts.Fingerprint refuses to overwrite concurrent outside prompt edit")
+AssertTrue(InStr(PromptTitles(1), "[OutsideBeforeRollback]"), "Outside edit survives refused rollback")
+
+; --- Concurrent overwrite between final verifyBase and ReplaceFileW preserves .prev ---
+racePath := g_targetFolder . "probe-race.ini"
+SettingsWriteText(racePath, "[Sec]`r`nk=initial`r`n", "UTF-16")
+global g_raceHookCalls := 0
+RaceCheckHook(p, existed) {
+    global g_raceHookCalls
+    g_raceHookCalls++
+    if (g_raceHookCalls == 2) {
+        SettingsWriteText(racePath, "[Sec]`r`nk=concurrent_writer`r`n", "UTF-16")
+    }
+}
+raceDescribe(copyPath) {
+    return { WrittenMarker: "mine_ok" }
+}
+raceErr := ""
+try SettingsWriteIniValues(racePath, [{ Section: "Sec", Key: "k", Value: "mine" }], RaceCheckHook, raceDescribe)
+catch Error as e
+    raceErr := e
+AssertTrue(IsObject(raceErr) && (raceErr is SettingsOverwroteConcurrentError) && raceErr.IsConcurrentOverwrite && raceErr.Written,
+    "Concurrent modification between verifyBase and ReplaceFileW raises SettingsOverwroteConcurrentError with Written=true")
+AssertEqual(IniRead(racePath, "Sec", "k", ""), "mine", "The new value reached the target file even on concurrent overwrite warning")
+if (IsObject(raceErr) && raceErr.HasOwnProp("Result") && IsObject(raceErr.Result))
+    AssertEqual(raceErr.Result.WrittenMarker, "mine_ok", "SettingsOverwroteConcurrentError carries describe Result")
+else
+    AssertTrue(false, "SettingsOverwroteConcurrentError did not carry describe Result")
+if (IsObject(raceErr) && raceErr.HasOwnProp("KeptBackup") && FileExist(raceErr.KeptBackup) != "") {
+    AssertTrue(InStr(ConfigReadFileText(raceErr.KeptBackup), "concurrent_writer") > 0,
+        "Preserved .prev copy contains the concurrent writer's content")
+    try FileDelete(raceErr.KeptBackup)
+} else {
+    AssertTrue(false, "Concurrent overwrite did not preserve KeptBackup")
+}
+
 TestFinishDirectory(g_targetFolder)
 TestsPassed("ConfigStaleSave")
