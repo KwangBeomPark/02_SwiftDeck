@@ -37,5 +37,5 @@
 - 변경 후 아래 검증을 모두 통과해야 합니다:
   1. `powershell -ExecutionPolicy Bypass -File scripts\normalize-eol.ps1`
   2. `powershell -ExecutionPolicy Bypass -File scripts\static-check.ps1` (PS AST, EOL, 계약 가드, `#Include` 도달성, AutoHotkey `/Validate`)
-  3. `tests\*Tests.ahk` 전체 11개 회귀 테스트 실행 및 종료 코드 `0` 확인
+  3. `tests\*Tests.ahk` 전체 12개 회귀 테스트 실행 및 종료 코드 `0` 확인
   4. `powershell -ExecutionPolicy Bypass -File scripts\build.ps1` 전체 빌드/테스트 게이트

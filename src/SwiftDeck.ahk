@@ -1,7 +1,7 @@
 #Requires AutoHotkey v2.0
 #SingleInstance Force
 ;@Ahk2Exe-SetName SwiftDeck
-;@Ahk2Exe-SetVersion 1.5.0.0
+;@Ahk2Exe-SetVersion 1.5.1.0
 ;@Ahk2Exe-SetDescription SwiftDeck - FinOps Automation & HotKey Suite
 ;@Ahk2Exe-SetMainIcon ..\assets\SwiftDeck.ico
 
@@ -10,7 +10,7 @@
 ; =============================================================================
 
 ; [Global] Display version shown in the app UI
-global g_appVersion := "1.5.0"
+global g_appVersion := "1.5.1"
 
 ; [Global] All active settings live beside the executable; Roaming originals stay untouched.
 global g_targetFolder := A_ScriptDir . "\UserSetting\"
@@ -191,6 +191,9 @@ OnStartup() {
 
     ; Register dynamic prompt hotkeys
     if (settings.PromptModifier != "") {
+        ; Lets ProcessQuickPrompt tell a hand on the key from a program sending
+        ; it. Hotstrings install the same hook, but a user may have none.
+        InstallKeybdHook()
         loop 10 {
             num := A_Index - 1
             baseKey := settings.PromptUseNumpad ? "Numpad" . num : num

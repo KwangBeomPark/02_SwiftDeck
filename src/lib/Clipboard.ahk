@@ -22,8 +22,7 @@ TrySetPromptClipboard(text, color := "black", sizePt := 11) {
 ; Shared feedback for the paste paths, so a busy clipboard reads the same way
 ; wherever it happens.
 ReportClipboardBusy() {
-    ToolTip("⚠️ The clipboard is busy — please try again")
-    SetTimer(() => ToolTip(), -2500)
+    ShowFeedbackToolTip("⚠️ The clipboard is busy — please try again", 2500)
 }
 
 GetClipboardSequenceNumber() {

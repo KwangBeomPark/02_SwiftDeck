@@ -3,75 +3,104 @@
 #Include Utils.ahk
 #Include Clipboard.ahk
 
-global g_quickPromptSelectedIndex := 0
-global g_quickPromptDataGroup := []
+; Counts quick prompt presses, so that one can tell a later one has taken over.
+global g_quickPromptPress := 0
 
-ProcessQuickPrompt(groupNum) {
-    global g_quickPromptSelectedIndex, g_quickPromptDataGroup
+; Holding the modifiers and tapping the key steps through the slot; letting go
+; runs the prompt shown.
+ProcessQuickPrompt(groupNum, hotkeyText := "") {
+    global g_quickPromptPress
+    if (hotkeyText == "")
+        hotkeyText := A_ThisHotkey
     if PromptSequenceBusy()
         return
-    g_quickPromptSelectedIndex := 0
-    g_quickPromptDataGroup := ConfigReadPromptItems(groupNum)
-    tapKey := GetPromptTapKey(A_ThisHotkey)
-
     if !ConfigExists("Prompts")
         return
+    press := ++g_quickPromptPress
+    items := ConfigReadPromptItems(groupNum)
+    tapKey := GetPromptTapKey(hotkeyText)
 
     slotName := ConfigReadPromptSlotNames()[groupNum]
-    if (g_quickPromptDataGroup.Length = 0) {
+    if (items.Length = 0) {
         ; The rest of the UI is English; this one string was bilingual.
-        ToolTip("⚠️ Quick Prompt slot " . groupNum . (slotName != "" ? " (" . slotName . ")" : "")
-            . " is empty`nAdd prompts in App Settings → Prompts")
-        SetTimer(() => ToolTip(), -1000)
+        ShowFeedbackToolTip("⚠️ Quick Prompt slot " . groupNum . (slotName != "" ? " (" . slotName . ")" : "")
+            . " is empty`nAdd prompts in App Settings → Prompts", 1000)
         return
     }
 
-    g_quickPromptDataGroup.Push({
+    items.Push({
         fontSize: 11,
         fontColor: "black",
         label: "Nothing",
         msg: ""
     })
 
-    hkDisplay := FormatHotkeyDisplay(A_ThisHotkey) . (slotName != "" ? " · " . slotName : "")
-    total := g_quickPromptDataGroup.Length
+    hkDisplay := FormatHotkeyDisplay(hotkeyText) . (slotName != "" ? " · " . slotName : "")
 
-    while PromptHotkeyModifierPressed(A_ThisHotkey) {
-        if GetKeyState("Escape", "P") {
-            g_quickPromptSelectedIndex := 0
-            ShowFeedbackToolTip("🚫 Prompt cancelled", 1000)
+    ; The hotkey firing is itself the first tap. Looking for that tap in the key
+    ; state instead missed it whenever the keys were already up again by now, and
+    ; every time a program sent them: with the keyboard hook installed, "P"
+    ; reports only keys pressed by hand, so a mouse button that Logi Options+
+    ; maps to Alt+Numpad4 fired the hotkey and then selected nothing.
+    selected := 0
+    cancelled := SelectNextPrompt()
+    heldByProgram := 0
+    ; Another slot's key, pressed while the modifiers are still down, interrupts
+    ; this loop. That later press wins and this one ends without running anything.
+    while (!cancelled && press == g_quickPromptPress) {
+        if PromptHotkeyModifierPressed(hotkeyText, "P") {
+            heldByProgram := 0
+        } else if !PromptHotkeyModifierPressed(hotkeyText) {
+            break
+        } else if (++heldByProgram > 300) {
+            ; Nobody holds the key, yet Windows still has it down after 3 to 5
+            ; seconds: its release got lost. Pasting whenever it clears could
+            ; land in another window.
+            ShowFeedbackToolTip("⚠️ Prompt cancelled: a modifier key is stuck down", 2000)
             return
         }
-        if GetKeyState(tapKey, "P") {
-            g_quickPromptSelectedIndex := (g_quickPromptSelectedIndex < g_quickPromptDataGroup.Length) ? g_quickPromptSelectedIndex + 1 : 1
-            sel := g_quickPromptSelectedIndex
-            ; Show the hotkey, slot name and position (e.g. "Win+Numpad1 · Outlook (2/5)") above the title.
-            ToolTip(hkDisplay . " (" . sel . "/" . total . ")`n" . g_quickPromptDataGroup[sel].label)
-            Sleep(200)
+        if GetKeyState("Escape", "P") {
+            cancelled := true
+        } else if GetKeyState(tapKey, "P") {
+            ; Only a hand on the key steps on: one click of a mapped mouse button
+            ; is one tap, however long the button is held.
+            cancelled := SelectNextPrompt()
         } else {
             Sleep(10)
         }
     }
-
-    Sleep(100)
-
-    if (g_quickPromptSelectedIndex > 0) {
-        SetTimer(() => ExecutePrompt(), -1)
+    if (!cancelled && press == g_quickPromptPress)
+        cancelled := KeyWait("Escape", "D T0.1")
+    if (press != g_quickPromptPress)
+        return
+    if cancelled {
+        ShowFeedbackToolTip("🚫 Prompt cancelled", 1000)
+        return
     }
+    chosen := items[selected]
+    SetTimer(() => ExecutePrompt(chosen), -1)
     return
+
+    ; Returns true when Escape is pressed during the pause between two steps.
+    SelectNextPrompt() {
+        if (press != g_quickPromptPress)
+            return false ; a later press ran while this one was still reading the slot
+        selected := (selected < items.Length) ? selected + 1 : 1
+        ; Show the hotkey, slot name and position (e.g. "Win+Numpad1 · Outlook (2/5)") above the title.
+        SetTimer(HideFeedbackToolTip, 0) ; an earlier message must not take this one down
+        ToolTip(hkDisplay . " (" . selected . "/" . items.Length . ")`n" . items[selected].label)
+        return KeyWait("Escape", "D T0.2")
+    }
 }
 
-ExecutePrompt() {
-    global g_quickPromptSelectedIndex, g_quickPromptDataGroup
+ExecutePrompt(item) {
     if PromptSequenceBusy()
         return
-    if (g_quickPromptSelectedIndex > 0 && g_quickPromptSelectedIndex <= g_quickPromptDataGroup.Length
-        && g_quickPromptDataGroup[g_quickPromptSelectedIndex].msg != "") {
-        msg := g_quickPromptDataGroup[g_quickPromptSelectedIndex].msg
-        if (HasSpecialKeys(msg)) {
-            ExecutePromptSequence(msg)
+    if (item.msg != "") {
+        if (HasSpecialKeys(item.msg)) {
+            ExecutePromptSequence(item.msg)
         } else {
-            expanded := ExpandPromptDynamicTokens(msg, GetUserClipboardText())
+            expanded := ExpandPromptDynamicTokens(item.msg, GetUserClipboardText())
             if (expanded == "") {
                 ShowFeedbackToolTip("ℹ️ Nothing to paste (clipboard has no text)", 1500)
                 return
@@ -79,9 +108,7 @@ ExecutePrompt() {
             ; Return without clearing the tooltip on failure: PastePromptText
             ; has just shown the "clipboard is busy" warning, and the
             ; ToolTip() below would wipe it in the same tick.
-            if !PastePromptText(expanded,
-                g_quickPromptDataGroup[g_quickPromptSelectedIndex].fontColor,
-                g_quickPromptDataGroup[g_quickPromptSelectedIndex].fontSize)
+            if !PastePromptText(expanded, item.fontColor, item.fontSize)
                 return
         }
     }
@@ -127,16 +154,18 @@ GetPromptTapKey(hotkeyText) {
     return baseKey
 }
 
-PromptHotkeyModifierPressed(hotkeyText) {
+; mode "P" asks about keys held by hand; without it, keys held by a program such
+; as mouse software count as well.
+PromptHotkeyModifierPressed(hotkeyText, mode?) {
     pressed := false
     if InStr(hotkeyText, "^")
-        pressed := pressed || GetKeyState("LCtrl", "P") || GetKeyState("RCtrl", "P")
+        pressed := pressed || GetKeyState("LCtrl", mode?) || GetKeyState("RCtrl", mode?)
     if InStr(hotkeyText, "+")
-        pressed := pressed || GetKeyState("LShift", "P") || GetKeyState("RShift", "P")
+        pressed := pressed || GetKeyState("LShift", mode?) || GetKeyState("RShift", mode?)
     if InStr(hotkeyText, "#")
-        pressed := pressed || GetKeyState("LWin", "P") || GetKeyState("RWin", "P")
+        pressed := pressed || GetKeyState("LWin", mode?) || GetKeyState("RWin", mode?)
     if InStr(hotkeyText, "!")
-        pressed := pressed || GetKeyState("LAlt", "P") || GetKeyState("RAlt", "P")
+        pressed := pressed || GetKeyState("LAlt", mode?) || GetKeyState("RAlt", mode?)
     return pressed
 }
 
