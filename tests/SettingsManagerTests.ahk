@@ -2,37 +2,31 @@
 #Include _TestHarness.ahk
 #Include ..\src\SettingsManager.ahk
 
-; Isolate test directory in temp
-global testDir := TestInitSettingsEnv("settings-test")
+; Isolate test directory in temp; TestsPassed removes it
+TestInitSettingsEnv("settings-test")
 
-try {
-    ; Test 1: GetSettingSection categorizes keys into correct sections
-    AssertEqual(GetSettingSection("MainHotkey"), "Shortcuts", "MainHotkey section")
-    AssertEqual(GetSettingSection("PromptModifier"), "Shortcuts", "PromptModifier section")
-    AssertEqual(GetSettingSection("PromptUseNumpad"), "Shortcuts", "PromptUseNumpad section")
-    AssertEqual(GetSettingSection("EmojiHotkey"), "Shortcuts", "EmojiHotkey section")
-    AssertEqual(GetSettingSection("ExitHotkey"), "Shortcuts", "ExitHotkey section")
-    AssertEqual(GetSettingSection("ManualLanguage"), "General", "ManualLanguage section")
-    AssertEqual(GetSettingSection("RunAtStartup"), "General", "RunAtStartup section")
-    AssertEqual(GetSettingSection("MigratedFromRegistry"), "System", "MigratedFromRegistry section")
-    AssertEqual(GetSettingSection("UnknownCustomKey"), "General", "Unknown key defaults to General")
+; Test 1: GetSettingSection categorizes keys into correct sections
+AssertEqual(GetSettingSection("MainHotkey"), "Shortcuts", "MainHotkey section")
+AssertEqual(GetSettingSection("PromptModifier"), "Shortcuts", "PromptModifier section")
+AssertEqual(GetSettingSection("PromptUseNumpad"), "Shortcuts", "PromptUseNumpad section")
+AssertEqual(GetSettingSection("EmojiHotkey"), "Shortcuts", "EmojiHotkey section")
+AssertEqual(GetSettingSection("ExitHotkey"), "Shortcuts", "ExitHotkey section")
+AssertEqual(GetSettingSection("ManualLanguage"), "General", "ManualLanguage section")
+AssertEqual(GetSettingSection("RunAtStartup"), "General", "RunAtStartup section")
+AssertEqual(GetSettingSection("MigratedFromRegistry"), "System", "MigratedFromRegistry section")
+AssertEqual(GetSettingSection("UnknownCustomKey"), "General", "Unknown key defaults to General")
 
-    ; Test 2: SafeWriteLocalSetting and TryReadLocalSetting roundtrip
-    testKey := "TestRoundtripKey_" . A_TickCount
-    testVal := "Value_" . A_TickCount
-    AssertTrue(SafeWriteLocalSetting(testVal, testKey), "SafeWriteLocalSetting succeeded")
+; Test 2: SafeWriteLocalSetting and TryReadLocalSetting roundtrip
+testKey := "TestRoundtripKey_" . A_TickCount
+testVal := "Value_" . A_TickCount
+AssertTrue(SafeWriteLocalSetting(testVal, testKey), "SafeWriteLocalSetting succeeded")
 
-    readVal := ""
-    AssertTrue(TryReadLocalSetting(testKey, &readVal), "TryReadLocalSetting succeeded")
-    AssertEqual(readVal, testVal, "Roundtrip value matches")
+readVal := ""
+AssertTrue(TryReadLocalSetting(testKey, &readVal), "TryReadLocalSetting succeeded")
+AssertEqual(readVal, testVal, "Roundtrip value matches")
 
-    ; Test 3: EnsureSettingsMigration logic
-    ; An existing config with no legacy registry values is unchanged.
-    AssertEqual(EnsureSettingsMigration(), false, "EnsureSettingsMigration skips when config.ini exists")
-} finally {
-    if DirExist(testDir) {
-        try TestFinishDirectory(testDir)
-    }
-}
+; Test 3: EnsureSettingsMigration logic
+; An existing config with no legacy registry values is unchanged.
+AssertEqual(EnsureSettingsMigration(), false, "EnsureSettingsMigration skips when config.ini exists")
 
 TestsPassed("SettingsManager")

@@ -46,8 +46,8 @@ Visible(text) {
 }
 
 Fresh() {
-    if DirExist(g_targetFolder)
-        TestFinishDirectory(g_targetFolder)
+    if (DirExist(g_targetFolder) && !TestFinishDirectory(g_targetFolder))
+        throw Error("The previous settings folder is still there: " . g_targetFolder)
     DirCreate(g_targetFolder)
     InitializeAllConfigs()
 }
@@ -241,7 +241,8 @@ Run_() {
     Check(handNames[0] == "Zero" && handNames[4] == "" && handNames.Count == 10,
         "Only keys 0-9 become slot names")
 
-    try TestFinishDirectory(g_targetFolder)
+    if (!g_failures)
+        TestFinishDirectory(g_targetFolder)
     Log("")
     Log(g_failures ? ("RESULT: " . g_failures . " FAILURE(S)") : "RESULT: prompt encoding holds")
     if (g_failures)

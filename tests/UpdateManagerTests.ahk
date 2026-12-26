@@ -71,27 +71,23 @@ try {
 
 rollbackDir := A_Temp . "\SwiftDeck-RollbackTests-" . A_TickCount
 DirCreate(rollbackDir)
-try {
-    targetPath := rollbackDir . "\SwiftDeck Test.exe"
-    pendingPath := targetPath . ".update-test.tmp"
-    missingBackupPath := targetPath . ".previous-missing.bak"
-    FileAppend("original", targetPath, "UTF-8-RAW")
-    FileAppend("pending", pendingPath, "UTF-8-RAW")
-    UpdateManager.RollBackUpdate(targetPath, pendingPath, missingBackupPath)
-    AssertEqual(FileRead(targetPath, "UTF-8"), "original", "Never delete target without backup")
-    AssertEqual(FileExist(pendingPath), "", "Remove unused pending file")
+targetPath := rollbackDir . "\SwiftDeck Test.exe"
+pendingPath := targetPath . ".update-test.tmp"
+missingBackupPath := targetPath . ".previous-missing.bak"
+FileAppend("original", targetPath, "UTF-8-RAW")
+FileAppend("pending", pendingPath, "UTF-8-RAW")
+UpdateManager.RollBackUpdate(targetPath, pendingPath, missingBackupPath)
+AssertEqual(FileRead(targetPath, "UTF-8"), "original", "Never delete target without backup")
+AssertEqual(FileExist(pendingPath), "", "Remove unused pending file")
 
-    backupPath := targetPath . ".previous-valid.bak"
-    FileDelete(targetPath)
-    FileAppend("new-binary", targetPath, "UTF-8-RAW")
-    FileAppend("previous-binary", backupPath, "UTF-8-RAW")
-    UpdateManager.RollBackUpdate(targetPath, pendingPath, backupPath)
-    AssertEqual(FileRead(targetPath, "UTF-8"), "previous-binary", "Restore verified backup")
-    AssertEqual(FileExist(backupPath), "", "Consume restored backup")
-} finally {
-    if DirExist(rollbackDir)
-        TestFinishDirectory(rollbackDir)
-}
+backupPath := targetPath . ".previous-valid.bak"
+FileDelete(targetPath)
+FileAppend("new-binary", targetPath, "UTF-8-RAW")
+FileAppend("previous-binary", backupPath, "UTF-8-RAW")
+UpdateManager.RollBackUpdate(targetPath, pendingPath, backupPath)
+AssertEqual(FileRead(targetPath, "UTF-8"), "previous-binary", "Restore verified backup")
+AssertEqual(FileExist(backupPath), "", "Consume restored backup")
+TestFinishDirectory(rollbackDir)
 
 ; Exercise the same signed artifact shape produced by ReleaseSafety.ps1.
 releaseHash := "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD"

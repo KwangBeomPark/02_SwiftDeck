@@ -38,8 +38,12 @@ AssertTrue(condition, label) {
 }
 
 ; Call at the end of a test script instead of ExitApp(0), so the run reports
-; what it covered rather than exiting silently.
+; what it covered rather than exiting silently. A suite that forgot to remove its
+; temporary folder has it removed here; a failed run keeps the folder to look at.
 TestsPassed(suiteName) {
+    global g_testOwnDir
+    if (g_testOwnDir != "" && DirExist(g_testOwnDir))
+        TestFinishDirectory(g_testOwnDir)
     FileAppend("ok    " . suiteName . "`n", "*")
     ExitApp(0)
 }

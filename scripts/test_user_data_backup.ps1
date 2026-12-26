@@ -1,5 +1,6 @@
 ﻿# Isolated executable regression checks for the common suite backup engine.
-[CmdletBinding()]param()
+# The fixture is removed when every check passes, and kept after a failure or with -KeepFixtures.
+[CmdletBinding()]param([switch]$KeepFixtures)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $script = Join-Path $PSScriptRoot 'Manage-UserData.ps1'
@@ -137,4 +138,15 @@ $emptyArchive = Join-Path $fixture 'empty.zip'
 & $script -Action Backup -AppRoot (Split-Path -Parent $empty) -Archive $emptyArchive | Out-Null
 & $script -Action Restore -Archive $emptyArchive -Destination (Join-Path $fixture 'empty-restored') | Out-Null
 Assert-Test (Test-Path -LiteralPath (Join-Path $fixture 'empty-restored\UserSetting') -PathType Container) 'Empty settings could not be restored.'
-Write-Output "PASS: $script:assertions backup safety assertions. Isolated fixtures retained in build/."
+if ($KeepFixtures) {
+    Write-Output "PASS: $script:assertions backup safety assertions. Fixture kept: $fixture"
+} else {
+    # Drop the junction itself first, so that removing the tree never walks through it.
+    [IO.Directory]::Delete($junction)
+    # A virus scanner may hold a file that was just written; that is not a failed check.
+    for ($try = 1; $try -le 5; $try++) {
+        try { Remove-Item -LiteralPath $fixture -Recurse -Force -ErrorAction Stop; break }
+        catch { if ($try -eq 5) { Write-Warning "Could not remove $fixture" } else { Start-Sleep -Milliseconds 200 } }
+    }
+    Write-Output "PASS: $script:assertions backup safety assertions."
+}

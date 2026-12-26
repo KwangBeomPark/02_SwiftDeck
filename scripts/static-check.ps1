@@ -58,6 +58,40 @@ if ($null -ne $appVersion -and $null -ne $fileVersion) {
     Assert-Project ($fileVersion -eq "$appVersion.0") "g_appVersion ($appVersion) and file version ($fileVersion) do not match."
 }
 
+# 2.1 Places that repeat the version, so that a bump cannot miss one
+if ($null -ne $appVersion) {
+    $versionPlaces = [ordered]@{
+        'installer\setup.iss' = '(?m)^\s*#define\s+MyAppVersion\s+"([^"]+)"'
+        'README.md'           = 'App02_SwiftDeck_Setup_v(\d+\.\d+\.\d+)\.exe'
+        'README.ko.md'        = 'App02_SwiftDeck_Setup_v(\d+\.\d+\.\d+)\.exe'
+    }
+    foreach ($place in $versionPlaces.Keys) {
+        $placeText = [IO.File]::ReadAllText((Join-Path $repoRoot $place), [Text.Encoding]::UTF8)
+        $found = @([regex]::Matches($placeText, $versionPlaces[$place]))
+        Assert-Project ($found.Count -gt 0) "No version found in $place."
+        foreach ($match in $found) {
+            Assert-Project ($match.Groups[1].Value -eq $appVersion) "$place says $($match.Groups[1].Value), but g_appVersion is $appVersion."
+        }
+    }
+}
+
+# 2.2 Relative links and images in the documents
+$docFiles = @(Get-ChildItem -LiteralPath $repoRoot -Filter '*.md' -File | Where-Object { $_.Name -match '^(README|CHANGELOG|RELEASE_)' }) +
+    @(Get-ChildItem -LiteralPath (Join-Path $repoRoot 'docs') -Filter '*.md' -File -Recurse)
+foreach ($doc in $docFiles) {
+    $docText = [IO.File]::ReadAllText($doc.FullName, [Text.Encoding]::UTF8)
+    # Code samples may show link syntax that is not a link.
+    $docText = $docText -replace '(?ms)^```.*?^```', '' -replace '`[^`\r\n]+`', ''
+    foreach ($match in [regex]::Matches($docText, '\]\(([^)#\s]+)|\bsrc="([^"#]+)"')) {
+        $target = $match.Groups[1].Value + $match.Groups[2].Value
+        if ($target -match '^[a-z][a-z0-9+.-]+:') { continue }
+        # Windows PowerShell throws on characters a path cannot hold.
+        $exists = $false
+        try { $exists = Test-Path -LiteralPath (Join-Path $doc.DirectoryName $target) } catch { $exists = $false }
+        Assert-Project $exists "Broken link in $($doc.FullName.Substring($repoRoot.Length + 1)): $target"
+    }
+}
+
 # 3. SettingsManager Module Verification
 Assert-Project ($mainText -match '(?m)^#Include SettingsManager\.ahk') "SettingsManager.ahk is not included in src\SwiftDeck.ahk."
 $settingsManagerPath = Join-Path $repoRoot "src\SettingsManager.ahk"

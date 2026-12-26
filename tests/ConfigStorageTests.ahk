@@ -83,8 +83,8 @@ LeftoverWriteFiles() {
 Run_() {
     if FileExist(g_out)
         FileDelete(g_out)
-    if DirExist(g_targetFolder)
-        TestFinishDirectory(g_targetFolder)
+    if (DirExist(g_targetFolder) && !TestFinishDirectory(g_targetFolder))
+        throw Error("The previous settings folder is still there: " . g_targetFolder)
     DirCreate(g_targetFolder)
 
     ; ---------- Compatibility contract (managed INI files & derived paths) ----------
@@ -375,7 +375,8 @@ Run_() {
         threwNul := true
     Check(threwNul && ConfigFilesHaveSameBytes(nulIni, nulIni . ".expect"), "Embedded NUL bytes in ANSI INI are refused intact")
 
-    try TestFinishDirectory(g_targetFolder)
+    if (!g_failures)
+        TestFinishDirectory(g_targetFolder)
     Log("")
     Log(g_failures ? ("RESULT: " . g_failures . " FAILURE(S)") : "RESULT: storage guards hold")
     if (g_failures)

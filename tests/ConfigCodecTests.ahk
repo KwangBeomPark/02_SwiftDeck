@@ -53,8 +53,8 @@ Visible(text) {
 }
 
 Fresh() {
-    if DirExist(g_targetFolder)
-        TestFinishDirectory(g_targetFolder)
+    if (DirExist(g_targetFolder) && !TestFinishDirectory(g_targetFolder))
+        throw Error("The previous settings folder is still there: " . g_targetFolder)
     DirCreate(g_targetFolder)
     InitializeAllConfigs()
 }
@@ -384,7 +384,8 @@ Run_() {
         && foundKeys["k1"] == "v1" && foundKeys["k2"] == "v2" && foundKeys["k3"] == "v3",
         "V4 hotstring collision keeps Base_Group003 and two Base groups distinct")
 
-    try TestFinishDirectory(g_targetFolder)
+    if (!g_failures)
+        TestFinishDirectory(g_targetFolder)
     Log("")
     Log(g_failures ? ("RESULT: " . g_failures . " FAILURE(S)") : "RESULT: all codecs round-trip")
     if (g_failures)

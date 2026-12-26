@@ -1,5 +1,6 @@
+# The fixture is removed when every check passes, and kept after a failure or with -KeepFixtures.
 [CmdletBinding()]
-param()
+param([switch]$KeepFixtures)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $repo = Split-Path -Parent $PSScriptRoot
@@ -112,4 +113,11 @@ foreach ($scenario in @('new-public','new-draft','new-whatif','resume-complete',
     if ($scenario -eq 'resume-missing') { Check (($mutations -join ',') -eq 'upload,edit') 'Resume did not upload only missing assets before publication' }
 }
 Remove-Variable -Name PublishFixtureState -Scope Global
-Write-Host "PASS: $passed publisher orchestration checks (mock git/gh/signature boundaries; no network, signing, installation or publication). Fixture retained: $fixture"
+if ($KeepFixtures) { Write-Host "Fixture kept: $fixture" } else {
+    # A virus scanner may hold a file that was just written; that is not a failed check.
+    for ($try = 1; $try -le 5; $try++) {
+        try { Remove-Item -LiteralPath $fixture -Recurse -Force -ErrorAction Stop; break }
+        catch { if ($try -eq 5) { Write-Warning "Could not remove $fixture" } else { Start-Sleep -Milliseconds 200 } }
+    }
+}
+Write-Host "PASS: $passed publisher orchestration checks (mock git/gh/signature boundaries; no network, signing, installation or publication)."

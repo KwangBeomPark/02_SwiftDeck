@@ -116,5 +116,5 @@ DirMove(blockedHotkeyPath, blockedHotkeyPath ".retained", false)
 AssertTrue(ConfigMigrateLegacySettings([legacy]), "Retry completes remaining files after conflict is resolved")
 AssertTrue(ConfigFilesHaveSameBytes(legacy hotkeyFile, blockedHotkeyPath), "Retry copy verified against original")
 
-; Evidence remains in the unique build fixture folder.
+TestFinishDirectory(root)
 TestsPassed("ConfigMigration (39 migration/save/backup checks)")
