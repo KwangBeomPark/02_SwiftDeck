@@ -10,16 +10,24 @@
 
 **SwiftDeck** is a practical Windows desktop productivity tool designed to help team members handle routine operational tasks more efficiently.
 
-In daily office administration and reporting, workers repeatedly navigate deep network folder paths, run recurring SQL/ERP queries, and paste standard text prompts. SwiftDeck organizes these repetitive actions into quick hotkey shortcuts (Alt + Space), enabling users to jump to frequently used workspaces, insert standard report templates, and perform everyday calculations conveniently without repetitive clicks.
+In daily office administration and reporting, workers repeatedly navigate deep network folder paths, run recurring SQL/ERP queries, and paste standard text prompts. SwiftDeck puts these repetitive actions behind hotkeys, so users can jump to frequently used folders and insert standard report text without repetitive clicks. `F1` opens the folder menu and `Shift + Win + Space` opens the prompt menu.
+
+## See It in Action
+
+<p align="center">
+  <img src="./assets/swiftdeck-demo.en.gif" width="926" alt="SwiftDeck demo with subtitles: opening a folder from the F1 menu, pasting saved prompts, typing symbols, and using remapped keys">
+</p>
+
+*41 seconds, recorded in Notepad with sample data; waiting times are cut. The Caps Lock and F8 remaps are examples: no key changes until you set it up yourself. To add your own folders and prompts, see [Add Your First Folder and Prompt](#add-your-first-folder-and-prompt).*
 
 ## Core Features
 
 - **📂 1-Click Folder Navigation**: Open frequently used folders, ERP download paths, monthly evidence folders, and shared network drives from a hotkey menu. Supports subfolder browsing up to 2 levels deep with an intelligent cache.
-- **⌨️ Prompt & SQL Text Automation**: Run long text blocks, SQL queries, AI prompts, or control-key sequences such as `{Enter}`, `{Tab}`, `{Wait:500}`, and `Ctrl+S`.
-- **📋 Quick Prompt Popup Menu**: Press `Shift + Win + Space` to instantly display all registered prompts in a popup menu at your mouse cursor position — no need to remember individual slot numbers.
-- **✏️ Hotstrings**: Expand short abbreviations into full email templates, reporting phrases, symbols, or standard messages instantly after a space or Enter key.
+- **⌨️ Prompt & SQL Text Automation**: Run long text blocks, SQL queries, AI prompts, or control-key sequences such as `{Enter}`, `{Tab}`, `{Wait:500}`, and `{Ctrl+S}`. `{Clipboard}`, `{Date}`, and `{Time}` become the copied text, today's date, and the current time when the prompt runs.
+- **📋 Quick Prompt Popup Menu**: Press `Shift + Win + Space` to instantly display all registered prompts in a popup menu at your mouse cursor position — no need to remember individual slot numbers. Slots can also be named.
+- **✏️ Hotstrings**: Expand short abbreviations into full email templates, reporting phrases, symbols, or standard messages instantly after a space or Enter key. An abbreviation can also be set to expand right after other letters.
 - **🔀 Key Remapping**: Remap rarely used keys such as CapsLock into practical shortcuts, mouse clicks, or workflow-specific actions.
-- **⚙️ Portable Team Deployment**: Share local `.ini` settings files to standardize folder paths, prompts, and templates across a team with zero installation.
+- **📚 Settings Catalogs**: Export your prompts and hotstrings as a single `.swiftdeck` file. The person who receives it can look through it, then add only the items they want or switch to the whole set.
 
 ---
 
@@ -32,7 +40,7 @@ In daily office administration and reporting, workers repeatedly navigate deep n
 1. Go to the **[Releases](https://github.com/KwangBeomPark/02_SwiftDeck/releases)** tab on GitHub.
 2. Download the latest installer **`App02_SwiftDeck_Setup_vX.Y.Z.exe`**.
 3. Run the installer. It will automatically install to `%LOCALAPPDATA%\Programs\SwiftDeck` without requiring UAC approval.
-4. Legacy shortcuts and Run registry keys will be cleanly removed, while your custom settings (`UserSetting\config.ini`) are strictly preserved across updates and uninstallation.
+4. Legacy shortcuts and Run registry keys will be cleanly removed, while your custom settings (the `UserSetting` folder) are strictly preserved across updates and uninstallation.
 5. Launch SwiftDeck from the Start Menu, Desktop shortcut, or system tray.
 
 ### 🛡️ What Windows Will Say
@@ -60,7 +68,7 @@ If the **Digital Signatures** tab is missing, or the name differs, the file is n
 
 Running from source also works in many environments — install [AutoHotkey v2](https://www.autohotkey.com/) and run `src/SwiftDeck.ahk`. Be aware of what that does and does not buy you: AutoHotkey ships its interpreter **unsigned**, so this route works where Windows already trusts that widely-used binary, but it will not get you past a strict WDAC or AppLocker publisher allowlist — under those rules an unsigned interpreter is exactly what gets blocked, and the signed SwiftDeck executable is the better thing to ask for.
 
-Either way, do not turn Smart App Control off to work around a block: it is a **one-way change**, and Windows cannot switch it back on without reinstalling the operating system.
+Either way, do not turn Smart App Control off to work around a block: that removes the protection from the whole PC, not just for this app. Recently updated Windows 11 can turn it back on in Windows Security, but older builds need a PC reset or a Windows reinstall ([Microsoft FAQ](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)).
 
 ### 🔍 Verifying Your Download
 
@@ -74,7 +82,15 @@ The printed hash must match the line for that filename in `SHA256SUMS.txt`. If i
 
 ### 🔄 Automatic Updates
 
-SwiftDeck v1.4.2 and later use the installer metadata in `build-manifest.json`, validate the product/version/name/size/SHA-256, and launch the installer only after trusted timestamped signatures and matching publisher certificates are verified. Settings in UserSetting remain protected by the installer. Versions 1.3.1, 1.4.0 and 1.4.1 need a first manual upgrade to this installer-only release. Source mode, read-only locations, certificate rotation, or blocked signature verification require manual installation. Existing releases retain their original file names; the new name takes effect only when v1.4.2 is published.
+SwiftDeck looks for a new version once a day when it starts. To check right away, choose **Check for Updates** in the tray menu.
+
+Before updating, it checks the product, version, installer name, size, and SHA-256 in `build-manifest.json`, and launches the installer only when the file has a valid timestamped signature from the same publisher certificate as the running app. Your settings in `UserSetting` stay as they are.
+
+Download the installer from [Releases](https://github.com/KwangBeomPark/02_SwiftDeck/releases) and run it yourself when:
+
+- you are upgrading for the first time from version 1.4.1 or earlier
+- you run from source, or the app is in a read-only location
+- the publisher certificate has changed, or company policy blocks the signature check
 
 ### 🛠️ For Power Users & Developers (Custom Build)
 
@@ -93,12 +109,7 @@ certificate store and pass its thumbprint:
 Signing runs before the SHA-256 is written into `build-manifest.json`, so a signed
 build stays verifiable by the updater. Without the parameter the build is unsigned.
 
-Before publishing, exercise the self-update path against the previous release:
-
-```powershell
-.\tests\Test-UpdateWorker.ps1 -OldExe dist\SwiftDeck.v1.3.1.exe -NewExe release\SwiftDeck.v1.4.0.exe -WorkRoot $env:TEMP
-.\tests\Test-UpdateRollback.ps1 -OldExe release\SwiftDeck.v1.4.0.exe -WorkRoot $env:TEMP
-```
+The steps for this repository's official releases are in the [release procedure](RELEASE_CHECKLIST.md) (Korean).
 
 ### Repository Layout
 
@@ -106,8 +117,10 @@ Before publishing, exercise the self-update path against the previous release:
 src/      Source entry point and AutoHotkey library files
 tests/    Test suites; scripts/build.ps1 runs every tests/*Tests.ahk and fails the build on any failure
 scripts/  Build, packaging, signing, and optional release publishing
+installer/ Installer definition (Inno Setup)
+docs/     Developer and settings backup guides; past reviews are in docs/history/
 assets/   Public images, icons, and README media
-dist/     Local build output (.exe only), excluded from Git
+dist/     Local build output, excluded from Git
 release/  One signed App02 installer, SHA256SUMS.txt and build-manifest.json; excluded from Git
 ```
 
@@ -122,16 +135,28 @@ Release binaries should be uploaded to GitHub Releases, not committed to the rep
 - **Standard email templates**: Type a short hotstring such as `;t1` to expand it instantly into a full report message, budget request, or daily cash update.
 - **Quick Prompt Popup**: Browse and launch all prompts slot-by-slot from a popup menu at your mouse cursor — ideal for users managing multiple AI prompt libraries.
 - **Fatigue reduction**: Remap repetitive keyboard or mouse operations to reduce wrist strain during long Excel, ERP, or copy-paste work sessions.
-- **Team standardization**: A manager can configure common prompts, folder paths, and hotstrings once, then distribute the generated `.ini` files to bring the whole team onto the same workflow standard.
+- **Team standardization**: One person shares their prompts and hotstrings as a catalog file, and colleagues add the items they need while keeping their own settings.
 
 ---
 
 ## 📖 User Manual
 
+### Add Your First Folder and Prompt
+
+1. **Folder**: Open the folder in File Explorer, press `Ctrl + F1`, check the name, and press **OK**. It is now in your `F1` menu.
+2. **Prompt**: Press `F1` → **App Settings** → **Prompts** tab → **New**, type a title and the text, then click **Add Prompt**. A prompt in slot 1 is pasted with `Win + Numpad 1` right away.
+
+<p align="center">
+  <img src="./assets/swiftdeck-setup.en.gif" width="926" alt="32-second guide with subtitles: adding a folder with Ctrl+F1 in File Explorer, then adding a prompt in the settings window and pasting it with Win+Num 1">
+</p>
+
+### What Each Settings Tab Does
+
 ✔ **Folders**: Manage and quick-jump to frequently used folder paths. Subfolders are browsable up to 2 levels deep.  
-✔ **Prompts**: Execute repetitive text strings and control-key macros such as `{Wait}`, `{Enter}`, and `{Tab}`. Supports `{Ctrl+S}`, `{Alt+Tab}`, and other shortcut combos.  
+✔ **Prompts**: Execute repetitive text strings and control-key macros such as `{Wait:500}` (wait half a second), `{Enter}`, and `{Tab}`. Supports `{Ctrl+S}`, `{Alt+Tab}`, and other shortcut combos, and `{Clipboard}`, `{Date}`, and `{Time}` for values that change.  
 ✔ **Hotstrings**: Register text abbreviations for instant auto-completion triggered by a space or Enter key.  
 ✔ **Key Remap**: Map physical keys to more useful shortcuts or mouse clicks.  
+✔ **📚 Catalog**: The button at the top of the settings window. Export prompts and hotstrings to a file, or pick items from a file you received.  
 ✔ **General**: Manage hotkeys, Windows startup, the settings folder, saved-setting backups, restore, and factory reset.<br>
 ✔ Changes in **Folders**, **Prompts**, **Hotstrings**, and **Key Remap** are saved and applied immediately after each confirmed action. Only **General** keeps **Save & Apply** because its hotkey values are edited as a set. Closing or exiting with pending General changes offers **Save All**, **Discard**, or **Keep Editing**.
 
@@ -144,11 +169,12 @@ Release binaries should be uploaded to GitHub Releases, not committed to the rep
 | Shortcut | Function |
 |---------|----------|
 | `F1` (Default) | Open the Favorite Folders popup menu from anywhere |
-| `Win + Numpad (0~9)` | Execute registered prompt slots directly by number |
+| `Win + Numpad (0~9)` (Default) | Run a prompt from that slot. Press the number again while holding `Win` to step to the next prompt in the slot; let go of `Win` to run it, or press `Esc` to cancel. |
 | `Shift + Win + Space` | Open the **Quick Prompt Popup Menu** at mouse position |
-| `Ctrl + Win + Space` | Open the emoji and symbol picker |
+| `Ctrl + Win + Space` (Default) | Open the emoji and symbol picker |
 | `Ctrl + F1` (Default) | Add the current Explorer folder to Favorites. If the Favorites hotkey changes, SwiftDeck derives and displays a non-conflicting related shortcut. |
 | `;abbreviation` e.g. `;t1` | Expand a hotstring into long text or an email template |
+| `Ctrl + Win + Esc` (Default) | Exit SwiftDeck |
 | `System Tray Menu` | Open App Settings and related management menus |
 
 ---
@@ -166,13 +192,20 @@ System Tray Menu → Open Settings Folder
 The same actions are available in **App Settings → General → Data, Startup & Recovery**:
 
 - **Open Folder** opens the local settings directory.
-- **Backup Saved** backs up the five configuration INI files currently stored on disk. If General shows pending changes, apply them first.
+- **Backup Saved** backs up the five configuration INI files currently stored on disk. Imported catalogs are not included. If General shows pending changes, apply them first.
 - **Restore** confirms before replacing the current configuration and then reloads SwiftDeck. Older four-file backups also restore their general shortcuts into config.ini.
 - **Factory Reset** preserves backups but replaces active settings with defaults after confirmation.
 
 **If Restore is not enough.** SwiftDeck refreshes `Backups\<file>.bak` every time it starts, so if a problem is only noticed after a restart, that copy already reflects the problem. Before overwriting it, the previous `.bak` is kept as `Backups\<file>.bak.YYYYMMDD`, one per day and five days in total. **Restore** only uses the plain `.bak`; to go further back, open the settings folder, copy the dated file you want over the matching `.ini` with SwiftDeck closed, and start it again.
 
-For team deployment, one manager can configure common folder paths, prompts, and hotstrings first, then share the generated `.ini` files with colleagues. Each team member simply places the files in the correct location and reloads the app — no additional setup required.
+### Sharing with Your Team
+
+**Share prompts and hotstrings as a catalog.** In the settings window, open `📚 Catalog` and use `📤 Export mine` to create a `.swiftdeck` file. The person who receives it uses `📥 Import`, then chooses one of these:
+
+- `➕ Add checked to mine` adds only the checked items to their own settings.
+- `🔄 Switch to this catalog` replaces all of their prompts, slot names, and hotstrings. The settings from just before the switch are saved as a catalog, so it can be undone.
+
+Catalogs do not contain favorite folders, key remaps, or general settings. To give everyone the same folder paths, share that `.ini` file: they close SwiftDeck and put it in `UserSetting`, which **overwrites whatever that file held before**.
 
 ---
 
@@ -181,11 +214,12 @@ For team deployment, one manager can configure common folder paths, prompts, and
 - SwiftDeck runs locally on Windows. Settings are stored on the user's machine and are not synced by the app.
 - When the built-in translation feature is used, the selected text is sent to Google's public translation endpoint for that request.
 - If bundled support images are missing, the app may download public UI assets such as the Buy Me a Coffee button or GitHub favicon.
-- All folder paths, prompts, hotstrings, and key remap settings are stored in local `.ini` files only.
+- The app asks GitHub once a day whether a new version exists, and downloads the installer from GitHub when you choose to update. Your settings and prompts are not sent.
+- Folder paths, prompts, hotstrings, and key remap settings are stored in local `.ini` files only. Catalogs are also kept on your PC, in `UserSetting\Catalog`, and leave it only when you send the file yourself.
 - **Folder paths are validated before they are opened**: SwiftDeck checks that the target exists and is a directory, and passes it as a quoted argument. It does not go through a command shell, so characters such as `&`, `|`, `>` and `<` in a folder name cannot chain commands — which is also why a normal folder like `Sales & Marketing` opens correctly rather than being refused.
 - **Releases are code-signed** from v1.4.0 with a Certum open-source developer certificate, and each one publishes a `SHA256SUMS.txt` so you can verify a download. See [What Windows Will Say](#-what-windows-will-say).
 - Avoid storing passwords, API keys, personal credentials, or highly confidential information in Prompt or Hotstring settings.
-- Review shared `.ini` files carefully before distributing them to other users.
+- Review shared catalogs and `.ini` files carefully before distributing them to other users.
 
 ---
 
@@ -206,10 +240,12 @@ By analyzing real operational pain points and bottlenecks, **SwiftDeck** evolved
 
 ---
 
+## 📚 Documentation
 
-Shared installation, settings, release goals, and current exceptions are documented in [Suite standardization](docs/SUITE_STANDARDIZATION.md).
-The [release and upgrade review](docs/history/STANDARDIZATION_PHASE2_REVIEW.md) describes staging, signing before packaging, identical installer aliases, and the remaining Windows checks. Local builds use `dist/` or `build/`; only the verified signing pipeline promotes an official release.
+These documents are in Korean.
 
-설정 위치·전체 백업·새 폴더 복원: [사용자 자료](docs/USER_DATA.md), [관리 도구](scripts/Manage-UserData.ps1). 공개 구조·대표 흐름: [CODE_MAP](docs/CODE_MAP.md).
-
-[Release preparation checklist](RELEASE_CHECKLIST.md): prepare the signed set from a reviewed clean main; push that commit separately before publish. Legacy worker tests require separately retained old EXE fixtures and do not validate installer updates.
+- [Changelog](CHANGELOG.md)
+- [Backing up and restoring settings](docs/USER_DATA.md): how to use the [management script](scripts/Manage-UserData.ps1) that saves all of `UserSetting` to a ZIP and restores it to a new folder
+- [Code map](docs/CODE_MAP.md) and [guide to adding features](docs/ADDING_FEATURES.md)
+- [Release procedure](RELEASE_CHECKLIST.md): from bumping the version through tests, the GitHub check, signing, and publishing
+- [Standards shared by the six apps](docs/SUITE_STANDARDIZATION.md) and [past reviews](docs/history/)

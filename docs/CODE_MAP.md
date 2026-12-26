@@ -14,14 +14,15 @@
 | 즐겨찾기·프롬프트 | `FolderManager.ahk`, `PromptManager.ahk`, `PromptRuntime.ahk`, `PromptMenu.ahk`, `FolderMenu.ahk`: 메뉴·시퀀스 실행은 런타임, 탭 편집은 `*Manager.ahk` + `PopupLockOwner`/`PopupUnlockOwner` |
 | 텍스트 확장·키 리매핑 | `HotstringManager.ahk`, `HotstringRuntime.ahk`, `KeyRemapManager.ahk`, `KeyRemapRuntime.ahk`: 편집 → INI 저장 → 런타임 재등록 |
 | 설정 공유(카탈로그) | `src/lib/Catalog.ahk`(읽기·쓰기·검증·추가 계획, `ConfigReadParsed` 격리), `CatalogManager.ahk`(창): 설정 창 `📚 Catalog` → `.swiftdeck` 가져오기(검증 후 `UserSetting\Catalog\`에 복사) → 체크한 항목 추가 또는 통째 전환(전환 직전 현재 설정을 카탈로그로 자동 저장) / 내 설정 내보내기 |
-| 자동 업데이트 | `src/lib/UpdateManager.ahk`: 릴리스 확인 → ReleaseJson으로 설치 장부 검증 → 해시·서명 게시자 확인 → 설치 프로그램 실행 (구형 INI/worker 호환 경로 유지) |
-| 빌드·배포 | `scripts/build.ps1`, `sign.ps1`, `ReleaseSafety.ps1`, `publish.ps1`; `installer/setup.iss` |
-| 검증·가이드 | `tests/*Tests.ahk` (11종, `_TestEnv.ahk` 공유 격리), `scripts/static-check.ps1`, `scripts/test_user_data_backup.ps1`; [기능 추가 가이드](ADDING_FEATURES.md) |
+| 자동 업데이트 | `src/lib/UpdateManager.ahk`: 릴리스 확인 → ReleaseJson으로 설치 장부 검증 → 해시·서명 게시자 확인(`scripts/Verify-UpdateInstaller.ps1`) → 설치 프로그램 실행 (구형 INI/worker 호환 경로 유지) |
+| 빌드·배포 | `scripts/build.ps1`, `sign.ps1`, `ReleaseSafety.ps1`, `publish.ps1`; `installer/setup.iss`; [릴리스 절차](../RELEASE_CHECKLIST.md) |
+| 붙여넣기·공용 | `src/lib/Clipboard.ahk`(붙여넣기와 원래 클립보드 복원), `Utils.ahk`(메뉴 문구·단축키 표시·창 위치·안내 툴팁), `Theme.ahk`(색) |
+| 안내 창·기호 메뉴 | `EmojiPicker.ahk`(기호 메뉴), `Manual.ahk`(앱 안 매뉴얼), `AppInfo.ahk`(앱 정보) |
+| 옛 설정 변환 | `Migration.ahk`: 시작할 때 옛 형식(프롬프트 조합키, Hotstring 구조, 파일 인코딩)을 지금 형식으로 바꿈 |
+| 검증·가이드 | `tests/*Tests.ahk` (`_TestEnv.ahk` 공유 격리), `scripts/static-check.ps1`, `scripts/test_user_data_backup.ps1`; [기능 추가 가이드](ADDING_FEATURES.md) |
 
 활성 설정은 실행 파일 또는 소스 진입점 옆 `UserSetting`입니다. 일반 단축키는 `config.ini`, 즐겨찾기·프롬프트·텍스트 확장·키 리매핑은 기존 이름의 네 INI에 저장합니다. 이전 `%APPDATA%/SwiftDeck`과 `AHK_FolderHotKey` 사본은 이동·삭제하지 않습니다. 업데이트 확인 캐시는 `%APPDATA%/SwiftDeck/UpdateState.ini`에 남으며 백업 필수 설정에 포함되지 않습니다.
 
 설정 위치·전체 백업·새 폴더 복원은 [사용자 자료 안내](USER_DATA.md)와 [관리 도구](../scripts/Manage-UserData.ps1)를 참고하세요. UI의 **Backup Saved**는 디스크에 저장된 다섯 INI를 보관합니다. **Restore**는 기존 네 INI만 있는 구버전 백업도 읽으며, 일반 단축키를 새 config.ini에 반영합니다. UI 기능은 전체 UserSetting ZIP 백업과 범위가 다릅니다. `UserSetting\Catalog\`의 카탈로그는 UI 백업에는 들어가지 않고 전체 UserSetting ZIP 백업에는 들어갑니다.
 
-배포 보호와 실제 설치 검수 경계는 [2단계 검수](history/STANDARDIZATION_PHASE2_REVIEW.md), 설정 통합 검수는 [3~5단계 검수](history/STANDARDIZATION_PHASE3_5_REVIEW.md)에 기록합니다. 앱 이름·설치 식별자·기본 단축키는 유지합니다.
-
-2026-10-09 릴리즈 준비: `src/lib/ReleaseJson.ahk`는 중첩 서명 JSON의 엄격한 파서이며, `scripts/Verify-UpdateInstaller.ps1`은 설치 파일과 현재 앱의 서명·타임스탬프·게시자 인증서 일치를 검사합니다. [준비 검수](history/RELEASE_PREPARATION_20261009.md), [사용자 체크리스트](../RELEASE_CHECKLIST.md).
+배포 보호와 실제 설치 검수 경계는 [2단계 검수](history/STANDARDIZATION_PHASE2_REVIEW.md), 설정 통합 검수는 [3~5단계 검수](history/STANDARDIZATION_PHASE3_5_REVIEW.md)에 기록합니다. 1.4.2에서 설치 파일 하나로 배포하게 바꾼 과정은 [준비 검수](history/RELEASE_PREPARATION_20261009.md)에 있습니다. 앱 이름·설치 식별자·기본 단축키는 유지합니다.

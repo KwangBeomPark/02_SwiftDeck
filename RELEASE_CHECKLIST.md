@@ -1,59 +1,68 @@
-# SwiftDeck 다음 릴리스 체크리스트
+# SwiftDeck 릴리스 절차
 
-2026-10-09 릴리즈 준비 검수 기준입니다. 기존 변경을 보존하며 명명·장부 파서·서명 게시자 검증·게시 보호를 최소 수정하고 자동 검사를 수행했습니다. 실제 KSP 서명·설치·게시·태그 변경은 실행하지 않았습니다.
+어느 버전이든 이 순서로 합니다. `<버전>`은 이번 버전, `<지난 버전>`은 GitHub에 올라가 있는 최신 버전입니다. 1.4.2를 준비할 때의 상세 기록은 [당시 체크리스트](docs/history/RELEASE_CHECKLIST_20261009.md)에 있습니다.
 
-## 현재 준비 상태
+## 1. 버전 올리기
 
-- [x] 설치 파일 이름은 `App02_SwiftDeck_Setup_v1.4.2.exe` 하나입니다. Inno·빌드·서명·장부·검사·업데이트·게시 목록을 맞췄습니다. AppId·기본 설치 폴더·앱 내부 EXE명은 유지합니다.
-- [x] 새 소스 버전은 `1.4.2`입니다. 원격 v1.4.2 태그는 조회 시 없었습니다. 이는 태그 예약이나 게시 완료를 뜻하지 않습니다.
-- [x] 중첩 signature가 있는 장부를 엄격한 JSON 파서로 읽습니다. 제품/버전/파일명/중복 키와 자산/크기/해시/JSON 길이와 깊이를 검증하며 다른 객체의 해시를 가져오지 않습니다.
-- [x] 설치 파일 실행 전 쓰기·교체를 차단한 상태에서 해시를 재확인합니다. 설치 파일과 현재 앱 모두 유효하고 타임스탬프가 있는 Authenticode 서명 및 같은 게시자 인증서가 있어야 실행합니다. 인증서 교체·권한/보안 정책/오프라인 검증 실패는 수동 설치 안내와 함께 실행을 중단합니다.
-- [x] 게시 명령은 이미 서명한 공식 세트만 사용하며 자동 push하지 않습니다. GitHub 호스트/저장소와 origin을 고정·대조하고 draft 자산의 digest 검증 후 공개합니다.
-- [ ] 구형 1.3.1·1.4.0·1.4.1은 installer-only 배포로 최초 수동 업그레이드해야 합니다. 구형 앱의 fixed EXE/update.ini 의존성을 새 코드가 소급해서 바꾸지는 않습니다. 이번 버전 이후부터 새 JSON 설치 업데이트를 사용합니다.
-- [ ] 리뷰한 소스를 clean `main` 커밋으로 확정하고 사용자 서명 명령을 실행합니다. 게시 전에 같은 커밋을 origin/main에 별도로 push해야 합니다.
-
-## 사용자 할 일
-
-- [ ] 기존 사용자 변경을 포함한 미커밋 소스를 검토합니다. 구형 앱 이행 정책·버전·릴리스 노트·원본 변경 포함 여부를 검토하고 clean `main` 커밋을 확정합니다.
-- [ ] 실행 중인 앱/AHK 소스를 종료하고 활성 `UserSetting` 전체를 백업·검증합니다. `config.ini`와 즐겨찾기·프롬프트·텍스트 확장·리매핑의 네 INI를 포함하며, 기존 Roaming 설정/Backups는 별도 원본으로 보관합니다. [백업 안내](docs/USER_DATA.md).
-- [ ] AutoHotkey v2, Ahk2Exe, Inno Setup, Microsoft SignTool을 준비합니다. SimplySign 로그인·인증서 선택·PIN/OTP는 사용자가 직접 실행하는 서명 세션에서 처리합니다.
-- [ ] 현재 커밋의 정적 검사(`scripts/static-check.ps1`), AHK 12개 suite(`tests/*Tests.ahk`), 4개 PowerShell 검증 스크립트(`tests/Test-ReleaseSafety.ps1`, `tests/Test-SignToolDiscovery.ps1`, `tests/Test-UpdateInstallerSignature.ps1`, `scripts/test_user_data_backup.ps1`)를 다시 실행합니다. 이전 결과는 [3~5단계 검수](docs/history/STANDARDIZATION_PHASE3_5_REVIEW.md), [종합 검수](docs/history/STANDARDIZATION_FINAL_REVIEW.md)를 참고합니다. `SkipTests` 산출물은 공식 서명 입력으로 사용하지 않습니다.
-- [ ] 구형/신규 업데이트 워커 회귀 검사를 별도 보존한 구형 EXE 및 격리 작업 폴더로 다시 실행합니다: `tests/Test-UpdateWorker.ps1 -OldExe <old.exe> -NewExe <new.exe> -WorkRoot <isolated-dir>`, `tests/Test-UpdateRollback.ps1 -OldExe <old.exe> -WorkRoot <isolated-dir>`.
+- [ ] 버전 번호를 고칩니다: `src/SwiftDeck.ahk` 두 곳(`SetVersion`, `g_appVersion`), `installer/setup.iss`, `README.md`·`README.ko.md`의 해시 확인 명령.
+- [ ] `CHANGELOG.md` 맨 위에 `## <버전> — <날짜>`를 쓰고, 지난 릴리스 뒤의 커밋이 빠지지 않았는지 대조합니다.
+- [ ] 사용자에게 보이는 변경이 있으면 README 세 개, 앱 안 매뉴얼, 소개 그림의 설명도 맞는지 봅니다.
 
 ```powershell
-# 승인 커밋 확정 후, 사용자 직접 실행 관리자 Windows PowerShell에서 실행
-$env:SIGNTOOL_PATH = '<Microsoft SignTool 전체 경로>'
-.\scripts\release.ps1 -CertificateThumbprint '<선택한 공개 인증서 지문>'
+git log --oneline v<지난 버전>..HEAD
 ```
 
-- [ ] 위 release 명령은 sign.ps1에 위임해 고유 스테이징에서 검사·앱 EXE 서명·설치 파일 생성/서명·장부 검증 후 로컬 공식 폴더에 반영합니다. 설치 파일과 두 검증 메타데이터만 공식 폴더에 남깁니다. 기존 `release/`를 지우거나 다시 서명하지 않습니다. 기본 재빌드를 사용하고 `SkipBuild`의 오래된 입력을 임의로 채택하지 않습니다.
-- [ ] 설치 파일과 실제 설치된 앱 EXE의 서명·게시자·타임스탬프, 장부/체크섬의 실제 파일·버전·커밋을 확인합니다. 설치 파일 한 개만 게시한다는 정책은 앱 내부 EXE 서명을 생략한다는 뜻이 아닙니다.
-- [ ] 격리 Windows에서 실행 중 구버전 정상 종료, 종료 거부/잠금 시 설치 차단, 취소·실패, 업그레이드 후 설정 보존, 제거 후 설정 보존을 확인합니다. 최초 Roaming 이관·재시도, Apply·Restore·Factory Reset, 즐겨찾기·프롬프트·텍스트 확장·리매핑·기존 단축키와 쓰기 실패 안내를 실제 앱으로 점검합니다. [실제 설치 검수](docs/INSTALL_UPGRADE_ACCEPTANCE.md).
-- [ ] 구형 앱의 실제 업데이트와 신버전의 JSON 설치 업데이트를 각각 확인합니다. 미서명 개발 산출물·소스 테스트는 실제 설치 업데이트 검수를 대신하지 않습니다. Office/VBA·공유 폴더의 `App02*` 패턴과 실제 배포된 값도 확인합니다.
+버전 번호를 한 곳이라도 빠뜨리거나 문서 링크가 깨지면 2단계의 검사가 알려 줍니다. 변경 기록은 검사하지 않으니 직접 봅니다.
+
+## 2. 시험하고 직접 써 보기
+
+- [ ] 전체 시험과 빌드를 돌립니다. 하나라도 실패하면 빌드가 멈춥니다.
 
 ```powershell
-# 검증한 새 서명 세트의 게시만 수행합니다.
+.\scripts\build.ps1 -OutputDirectory build\unsigned-v<버전>
+```
+
+- [ ] 바뀐 기능을 소스로 실행해 직접 써 봅니다. 시험 통과가 실제 동작을 보장하지는 않습니다. 서명 없는 실행 파일은 Windows 보안 정책에 막힐 수 있으며, 정책을 끄거나 우회하지 않습니다.
+- [ ] `publish.ps1`이나 `ReleaseSafety.ps1`을 바꿨다면 빌드에 들어 있지 않은 `tests/Test-PublishOrchestration.ps1`도 돌립니다. 모의 GitHub로만 시험하며 실제로 게시하지 않습니다.
+- [ ] 저장 방식을 바꿨다면 먼저 실제 `UserSetting`을 [백업](docs/USER_DATA.md)합니다.
+- [ ] 설치나 업데이트를 바꿨다면 [설치·업그레이드 검수](docs/INSTALL_UPGRADE_ACCEPTANCE.md)의 합격 조건을 확인합니다. 옛 업데이트 방식은 보관한 구버전 EXE와 빈 작업 폴더로 `tests/Test-UpdateWorker.ps1`, `tests/Test-UpdateRollback.ps1`을 돌립니다.
+
+## 3. 커밋하고 GitHub 검사 보기
+
+- [ ] `main`에 커밋하고 올립니다. 서명과 게시 스크립트는 커밋하지 않은 변경이 있으면 멈추고, 커밋이나 push를 대신 하지 않습니다.
+- [ ] GitHub의 `Build and health check`가 그 커밋에서 통과했는지 봅니다. 서명한 뒤에 커밋이 하나라도 생기면 다시 서명해야 하므로, 서명 전에 확인합니다.
+
+## 4. 서명하기
+
+- [ ] SimplySign에 로그인합니다. 로그인과 PIN·OTP 입력은 인증서 주인이 직접 합니다.
+- [ ] 2단계에서 만든 설치 파일의 사본 하나로 서명이 되는지 먼저 시험합니다. 몇 초면 끝나고, 로그인이 풀린 것을 빌드 전에 알 수 있습니다.
+- [ ] 서명 빌드를 돌립니다. 시험, 앱 서명, 설치 파일 만들기, 설치 파일 서명, 검증까지 한 번에 하고 `release/`에 세 파일을 둡니다. 2단계의 서명 없는 파일은 쓰지 않습니다.
+
+```powershell
+.\scripts\sign.ps1 -SignToolPath '<signtool.exe 전체 경로>'
+```
+
+- [ ] `release/`의 설치 파일을 설치해 실행해 봅니다. 자동 시험은 설치를 확인하지 않습니다.
+
+## 5. 게시하기
+
+- [ ] 게시합니다. 비공개 초안에 올려 해시를 대조한 뒤 공개하고, 공개된 상태를 다시 확인합니다.
+
+```powershell
 .\scripts\publish.ps1 -OutputDirectory release
 ```
 
-- [ ] 새 GitHub 태그 커밋, stable/latest 상태, 설치 파일 한 개와 필요한 두 메타데이터의 이름·SHA-256·크기를 확인합니다. `sign.ps1 -Publish`도 실제 존재하는 옵션이지만 서명과 게시 검토를 나누려면 위 두 명령을 따로 실행합니다. 기존 자산을 덮어쓰지 않습니다. `publish.ps1 -Resume`는 같은 커밋/서명 세트의 누락 자산만 검증 후 추가하는 복구 경로이며 다른 파일로 교체하는 옵션이 아닙니다.
+- [ ] 공개 주소의 파일이 서명한 파일과 같은지, 최신 릴리스와 태그가 이번 커밋을 가리키는지 확인합니다.
 
-## 사용자와 검토할 삭제 후보
+## 문제가 생기면
 
-아래는 2026-10-09 현재 크기이며 **삭제 승인이 아닙니다**. 모두 Git 추적 파일 0개입니다. `build/` 전체와 실제 Roaming/UserSetting 백업을 묶어 지우지 않습니다.
+- **서명 실패:** 만들던 파일은 `build/release-stage-*`에 남습니다. 새 파일로 바꾸는 단계에서 멈췄다면 경고에 적힌 복원 상태를 보고 `release/`를 확인합니다.
+- **초안까지만 올라감:** 같은 커밋과 같은 서명 파일로 `publish.ps1 -OutputDirectory release -Resume`을 돌리면 빠진 파일만 올리고 이어서 공개합니다.
+- **게시한 뒤 문제 발견:** 올린 파일이나 태그를 바꾸지 않습니다. 버전을 올려 새로 냅니다.
 
-| 후보 | 크기·개수 | 현재 참조와 이유 | 지우기 전 조건·재생성 |
-| --- | --- | --- | --- |
-| `build/backup-test-*` 6개 | 합계 51,930 bytes, 117 files | `scripts/test_user_data_backup.ps1`의 고유 반복 fixture이며 운영 백업 입력이 아닙니다. | 마지막 통과/실패 기록과 fixture의 합성 자료임을 확인한 뒤 승인받습니다. 같은 검사로 재생성합니다. |
-| `build/settings-tests-*` 4개 | 합계 9,294 bytes, 77 files | `tests/ConfigMigrationTests.ahk`의 고유 이관/복원 fixture입니다. | 마지막 검수 근거 보존 후 승인받습니다. 같은 AHK 검사를 재실행해 생성합니다. |
-| `build/phase2 verification 5a066f5bdefe48e79769d4e4b7b4406c` | 7,422,878 bytes, 7 files | 이전 배포 보호 검수 사본입니다. 현재 빌드 기본 입력으로 참조하지 않습니다. | 검수 JSON·로그와 공식 원본을 별도로 보존하고 승인받습니다. 같은 도구/소스로 검수 fixture를 만들 수 있지만 과거 서명 바이트 재현은 보장하지 않습니다. |
-| `build/standardization/portable-signature-d9f834ca17a94c94b8e955ef497a9e5f` | 1,500,288 bytes, 1 file | 공개 ZIP에서 서명 검사에 사용한 EXE 추출 사본입니다. | 원본 ZIP·해시/서명 검수 JSON 보존 후 승인받습니다. 같은 원본 ZIP에서 재추출합니다. |
-| `dist/`의 현재 생성 파일 6개 | 7,402,496 bytes | 로컬 빌드 산출물입니다. `sign.ps1 -SkipBuild -BuildOutputDir dist`가 이 폴더를 서명 입력으로 참조하므로 단순 캐시로 단정하지 않습니다. | 다음 서명에서 재빌드를 쓰는지 확인하고 마지막 입력 장부를 보관한 뒤 파일별 승인받습니다. 검사 성공 후 빌드로 재생성할 수 있으며 서명된 과거 바이트는 재현을 보장하지 않습니다. |
+## 지우지 않는 것
 
-`release/`, `build/release-history/`, `build/standardization`의 Gemini 응답·원격/서명 검수 JSON, `UserSetting`, Roaming 설정/Backups, 레지스트리·인증 자료·사용자 파일은 삭제 후보에서 제외합니다. 실패 복원 사본도 정상 복구 확인 전에는 보존합니다.
+- `release/`와 `build/release-history/`: 서명된 현재·이전 설치 파일입니다. 다시 만들어도 같은 파일이 되지 않습니다.
+- `UserSetting`과 `%APPDATA%\SwiftDeck`: 실제 설정과 옛 백업입니다.
 
-## 검수 근거와 남은 경계
-
-현재 소스의 자동 검수와 실제 미서명 설치 파일 컴파일 결과는 [릴리즈 준비 검수](docs/history/RELEASE_PREPARATION_20261009.md)에 기록합니다. Gemini High의 내용 있는 새 설계 검토 61.67초와 실패한 CLI 출력 수집을 구분했습니다. 과거 통과 기록은 이 변경의 통과로 대체하지 않습니다.
-
-서명·설치·게시 명령은 사용자가 직접 실행합니다. 새 KSP 서명 성공, 실행 중 실제 업그레이드·제거, 새 GitHub 게시 완료는 아직 확인되지 않았습니다.
+시험은 통과하면 자기 폴더를 치웁니다. `build/`나 임시 폴더에 `settings-tests-*`, `backup-test-*`, `swiftdeck-*-tests-*`가 남아 있으면 실패하거나 중간에 멈춘 시험의 흔적입니다. 일부러 남기려면 AHK 시험에는 `--keep-fixtures`, PowerShell 시험에는 `-KeepFixtures`를 붙입니다.

@@ -6,9 +6,9 @@
 
 기본 설치는 `%LOCALAPPDATA%/Programs/SwiftDeck`. 일반 단축키 `config.ini`, 즐겨찾기·프롬프트·텍스트 확장·키 리매핑 4개 INI 및 새 백업은 `UserSetting` 기준입니다. 기존 Roaming 사본은 보존합니다. 소스/포터블 실행에서는 활성 UserSetting의 부모를 `-AppRoot`로 지정하세요.
 
-기본 백업은 선택한 앱 폴더의 **UserSetting 전체 파일**를 포함합니다. 연결 정보나 비밀번호가 설정 파일에 들어 있으면 백업에도 포함될 수 있으므로 이 ZIP을 공개 저장소·GitHub Releases에 올리지 마세요. Windows 사용자에게 연결된 암호화 값은 같은 PC/사용자로 복원해야 사용할 수 있습니다. 현재 사용 중인 앱과 관련 DB/자동화 작업을 먼저 종료하세요. 원본 업무 파일은 변경하지 않습니다. 소스 실행은 외부 AutoHotkey/Python 프로세스의 작업 폴더를 항상 식별할 수 없으므로 해당 앱을 직접 종료한 후 백업하세요. 종료 자동 검사는 선택한 앱 폴더 내부에서 실행되는 프로세스와 알려진 실행 파일을 대상으로 합니다.
+기본 백업은 선택한 앱 폴더의 **UserSetting 전체 파일**을 포함합니다. 가져온 카탈로그(`UserSetting\Catalog\`)도 들어갑니다. 연결 정보나 비밀번호가 설정 파일에 들어 있으면 백업에도 포함될 수 있으므로 이 ZIP을 공개 저장소·GitHub Releases에 올리지 마세요. Windows 사용자에게 연결된 암호화 값은 같은 PC/사용자로 복원해야 사용할 수 있습니다. 현재 사용 중인 앱과 관련 DB/자동화 작업을 먼저 종료하세요. 원본 업무 파일은 변경하지 않습니다. 소스 실행은 외부 AutoHotkey/Python 프로세스의 작업 폴더를 항상 식별할 수 없으므로 해당 앱을 직접 종료한 후 백업하세요. 종료 자동 검사는 선택한 앱 폴더 내부에서 실행되는 프로세스와 알려진 실행 파일을 대상으로 합니다.
 
-`-SettingsOnly`는 이 앱에서 제외할 대용량 하위 폴더가 없으므로 기본 백업과 같은 범위을 제외합니다. 제외 범위는 ZIP의 `backup-manifest.json`에 기록되며, 이를 전체 자료 백업으로 취급하지 않습니다. 지정한 외부 저장소·원본 파일은 자동 탐색/복사하지 않습니다. 외부 예외: Legacy Roaming settings/backups preserved after migration.
+`-SettingsOnly`는 대용량 하위 폴더를 빼는 옵션인데, SwiftDeck에는 그런 폴더가 없어 기본 백업과 담기는 파일이 같습니다. 제외 범위는 ZIP의 `backup-manifest.json`에 기록되며, 이를 전체 자료 백업으로 취급하지 않습니다. 지정한 외부 저장소·원본 파일은 자동 탐색/복사하지 않습니다. 예전 `%APPDATA%\SwiftDeck`의 설정과 백업도 이 ZIP에 들어가지 않습니다.
 
 ## 실행 순서
 
@@ -27,7 +27,7 @@ powershell -NoProfile -File scripts/Manage-UserData.ps1 -Action Restore -Archive
 
 ## 검수와 진단
 
-`powershell -NoProfile -File scripts/test_user_data_backup.ps1`는 저장소의 무시된 `build/` 아래 사본으로 검사합니다. 실제 사용자 설정을 읽거나 바꾸지 않습니다. 관리자 권한이나 보안 정책 변경을 요구하지 않습니다.
+`powershell -NoProfile -File scripts/test_user_data_backup.ps1`는 저장소의 무시된 `build/` 아래에 만든 시험 자료로 검사하고, 통과하면 지웁니다. 실제 사용자 설정을 읽거나 바꾸지 않습니다. 관리자 권한이나 보안 정책 변경을 요구하지 않습니다.
 
 기존 Roaming 백업은 이관 전 참고용으로 남습니다. 활성 설정 경로를 확인해 백업하세요.
 

@@ -1,4 +1,6 @@
-# Release Audit: 02_SwiftDeck
+# Release Audit: 02_SwiftDeck (기록)
+
+> 2026-10-10에 게시 스크립트를 검수한 기록입니다. 지금 절차는 [릴리스 절차](../../RELEASE_CHECKLIST.md)를 보세요.
 
 검수일: 2026-10-10. 검수 대상은 아래 HEAD 위의 현재 작업 변경입니다.
 

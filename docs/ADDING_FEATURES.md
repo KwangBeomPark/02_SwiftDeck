@@ -34,8 +34,14 @@
 ## 4. 테스트 및 검증 게이트
 
 - 모든 테스트는 `tests\_TestEnv.ahk`의 `TestInitSettingsEnv(prefix)`를 통해 `A_Temp`와 테스트 전용 레지스트리 경로로 격리하고, `SetTimer(Run_, -200)`을 쓰는 경우 반드시 `TestInitSettingsEnv()` 뒤에 등록합니다.
+- 테스트 끝에는 `TestsPassed(이름)`을 부릅니다. `TestInitSettingsEnv`가 만든 임시 폴더는 통과하면 여기서 지워지고, 실패하면 살펴볼 수 있게 남습니다. 폴더를 직접 정했다면 통과한 뒤 `TestFinishDirectory(폴더)`로 지웁니다.
 - 변경 후 아래 검증을 모두 통과해야 합니다:
   1. `powershell -ExecutionPolicy Bypass -File scripts\normalize-eol.ps1`
   2. `powershell -ExecutionPolicy Bypass -File scripts\static-check.ps1` (PS AST, EOL, 계약 가드, `#Include` 도달성, AutoHotkey `/Validate`)
-  3. `tests\*Tests.ahk` 전체 12개 회귀 테스트 실행 및 종료 코드 `0` 확인
+  3. `tests\*Tests.ahk` 전체 회귀 테스트 실행 및 종료 코드 `0` 확인
   4. `powershell -ExecutionPolicy Bypass -File scripts\build.ps1` 전체 빌드/테스트 게이트
+
+## 5. 문서
+
+- 사용자에게 보이는 동작을 바꿨으면 `CHANGELOG.md`와 함께 README 세 개(`README.md`, `README.ko.md`, `README.pl.md`), 앱 안 매뉴얼(`src/lib/Manual.ahk`), 소개 그림(`assets/swiftdeck_infographic.svg`)에 틀린 설명이 생기지 않았는지 봅니다. 기본 단축키는 `ConfigFiles.ahk`의 `ConfigGetFallbackAppSettings()`가 기준입니다.
+- `src/lib/`에 파일을 더하거나 역할을 옮겼으면 [코드 지도](CODE_MAP.md)를 고칩니다.
