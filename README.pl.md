@@ -54,7 +54,7 @@ Wydania SwiftDeck są opatrzone podpisem cyfrowym Authenticode (SHA-256 ze znacz
 ## Pierwsza konfiguracja
 
 1. **Folder**: Otwórz folder w Eksploratorze plików, naciśnij `Ctrl + F1`, sprawdź nazwę i kliknij **OK**. Folder pojawi się w menu `F1`.
-2. **Prompt**: Naciśnij `F1` → **App Settings** → karta **Prompts** → **New**, wpisz tytuł i tekst, a potem kliknij **Add Prompt**. Prompt ze slotu 1 od razu wkleisz skrótem `Win + Numpad 1`.
+2. **Prompt**: Naciśnij `F1` → **App Settings** → karta **Prompts** → **New**, wpisz tytuł i tekst, a potem kliknij **Add Prompt**. Po nowej instalacji sloty 1–3 zawierają już przykładowe prompty, więc w polu **Slot** wybierz pusty slot 4; wtedy od razu wkleisz prompt skrótem `Win + Numpad 4`. Na nagraniu poniżej slot 1 jest pusty.
 
 <p align="center">
   <img src="./assets/swiftdeck-setup.en.gif" width="926" alt="32-sekundowa instrukcja z angielskimi napisami: dodanie folderu skrótem Ctrl+F1 w Eksploratorze, a potem dodanie promptu w oknie ustawień i wklejenie go skrótem Win+Num 1">

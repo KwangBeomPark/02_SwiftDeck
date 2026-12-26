@@ -140,10 +140,16 @@ release/  서명한 App02 설치 파일 한 개, SHA256SUMS.txt와 build-manifes
 
 ## 📖 사용자 매뉴얼
 
+한 장으로 보는 요약입니다. 사용 모습과 처음 등록하는 방법까지 담은 [PPT 매뉴얼(3장, 1.4MB)](docs/manual/SwiftDeck_Manual.ko.pptx)도 받을 수 있습니다. PPT의 GIF는 슬라이드 쇼(F5)에서 움직입니다.
+
+<p align="center">
+  <img src="./docs/manual/SwiftDeck_Manual.ko.png" width="926" alt="SwiftDeck 한 장 요약: F1 폴더 메뉴, Win+Num 1 저장한 문구, v.v 부호, 키 바꿔 쓰기, 처음 한 번만 할 일 세 가지와 막힐 때 볼 것">
+</p>
+
 ### 처음 등록하기
 
 1. **폴더**: 탐색기에서 넣을 폴더를 열고 `Ctrl + F1`을 누른 뒤, 이름을 확인하고 **OK**를 누릅니다. 이제 `F1` 메뉴에 나옵니다.
-2. **프롬프트**: `F1` → **App Settings** → **Prompts** 탭 → **New**를 누르고, 제목과 문구를 적은 뒤 **Add Prompt**를 누릅니다. 1번 슬롯에 넣었다면 `Win + Numpad 1`로 바로 붙여넣습니다.
+2. **프롬프트**: `F1` → **App Settings** → **Prompts** 탭 → **New**를 누르고, 제목과 문구를 적은 뒤 **Add Prompt**를 누릅니다. 새로 설치하면 1~3번 슬롯에 예시 프롬프트가 들어 있으니 빈 4번 슬롯(**Slot**)을 고르세요. 그러면 `Win + Numpad 4`로 바로 붙여넣습니다. 아래 화면은 1번 슬롯이 비어 있을 때의 예입니다.
 
 <p align="center">
   <img src="./assets/swiftdeck-setup.ko.gif" width="926" alt="자막이 있는 32초 안내: 탐색기에서 Ctrl+F1로 폴더를 추가하고, 설정 창에서 프롬프트를 추가해 Win+Num 1로 붙여넣기">
@@ -224,7 +230,7 @@ release/  서명한 App02 설치 파일 한 개, SHA256SUMS.txt와 build-manifes
 
 ## 👨‍💼 개발 배경
 
-저는 **전문 개발자가 아니라, 반복적인 오피스 업무를 줄이고 싶었던 비즈니스 실무자**입니다.
+저는 **전문 개발자가 아니라, 팀의 반복 업무를 직접 줄이고 싶었던 재무 책임자**입니다.
 
 복잡한 ERP 조회, 월말 결산 폴더 탐색, 반복 이메일 작성처럼 매일 반복되는 단순 업무가 팀의 시간을 소모하는 것을 보며, **어떻게 하면 팀 전체가 더 가치 있는 업무에 집중할 수 있을까**라는 실무적 고민에서 이 프로젝트를 시작했습니다.
 

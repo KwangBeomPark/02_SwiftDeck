@@ -144,7 +144,7 @@ Release binaries should be uploaded to GitHub Releases, not committed to the rep
 ### Add Your First Folder and Prompt
 
 1. **Folder**: Open the folder in File Explorer, press `Ctrl + F1`, check the name, and press **OK**. It is now in your `F1` menu.
-2. **Prompt**: Press `F1` → **App Settings** → **Prompts** tab → **New**, type a title and the text, then click **Add Prompt**. A prompt in slot 1 is pasted with `Win + Numpad 1` right away.
+2. **Prompt**: Press `F1` → **App Settings** → **Prompts** tab → **New**, type a title and the text, then click **Add Prompt**. A new install already has sample prompts in slots 1 to 3, so choose the empty slot 4 under **Slot**; `Win + Numpad 4` then pastes your prompt right away. The recording below uses an empty slot 1.
 
 <p align="center">
   <img src="./assets/swiftdeck-setup.en.gif" width="926" alt="32-second guide with subtitles: adding a folder with Ctrl+F1 in File Explorer, then adding a prompt in the settings window and pasting it with Win+Num 1">
@@ -225,7 +225,7 @@ Catalogs do not contain favorite folders, key remaps, or general settings. To gi
 
 ## 👨‍💼 Project Background
 
-I am **not a professional software developer, but a business operations practitioner who wanted to reduce repetitive office workflows.**
+I am **not a professional software developer, but a finance manager who wanted to cut my team's repetitive work myself.**
 
 Watching daily repetitive tasks such as complex ERP inquiries, scattered month-end folder searches, and routine email drafting consume valuable team hours, I started this project with a practical question: **How can we remove inefficient workflows and help the whole team focus on higher-value work?**
 

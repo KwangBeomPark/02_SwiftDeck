@@ -12,3 +12,4 @@
 *.exe binary
 *.dll binary
 *.zip binary
+*.pptx binary
