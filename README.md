@@ -222,7 +222,7 @@ Catalogs do not contain favorite folders, key remaps, or general settings. To gi
 ## 🔐 Security & Privacy
 
 - SwiftDeck runs locally on Windows. Settings are stored on the user's machine and are not synced by the app.
-- When the built-in translation feature is used, the selected text is sent to Google's public translation endpoint for that request.
+- When you click **Translate** in the prompt editor, the whole text in the content box is sent to Google's public translation endpoint. Nothing is sent for translation until you click it.
 - If bundled support images are missing, the app may download public UI assets such as the Buy Me a Coffee button or GitHub favicon.
 - The app asks GitHub once a day whether a new version exists, and downloads the installer from GitHub when you choose to update. Your settings and prompts are not sent.
 - Folder paths, prompts, hotstrings, and key remap settings are stored in local `.ini` files only. Catalogs are also kept on your PC, in `UserSetting\Catalog`, and leave it only when you send the file yourself.

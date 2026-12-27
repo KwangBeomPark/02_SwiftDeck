@@ -64,6 +64,7 @@ if ($null -ne $appVersion) {
         'installer\setup.iss' = '(?m)^\s*#define\s+MyAppVersion\s+"([^"]+)"'
         'README.md'           = 'App02_SwiftDeck_Setup_v(\d+\.\d+\.\d+)\.exe'
         'README.ko.md'        = 'App02_SwiftDeck_Setup_v(\d+\.\d+\.\d+)\.exe'
+        'README.pl.md'        = 'App02_SwiftDeck_Setup_v(\d+\.\d+\.\d+)\.exe'
     }
     foreach ($place in $versionPlaces.Keys) {
         $placeText = [IO.File]::ReadAllText((Join-Path $repoRoot $place), [Text.Encoding]::UTF8)
@@ -124,6 +125,16 @@ foreach ($doc in $docFiles) {
             Assert-Project (Get-HeadingAnchors $file).Contains([Uri]::UnescapeDataString($anchor)) "Broken heading link in ${docName}: $target"
         }
     }
+}
+
+# 2.3 The README has the same sections in every language, so a translation cannot fall behind unnoticed.
+$readmeOutlines = [ordered]@{}
+foreach ($readme in 'README.md', 'README.ko.md', 'README.pl.md') {
+    $readmeText = [IO.File]::ReadAllText((Join-Path $repoRoot $readme), [Text.Encoding]::UTF8) -replace '(?ms)^```.*?^```', ''
+    $readmeOutlines[$readme] = @([regex]::Matches($readmeText, '(?m)^(#{1,6})[ \t]') | ForEach-Object { $_.Groups[1].Value.Length }) -join ' '
+}
+foreach ($readme in 'README.ko.md', 'README.pl.md') {
+    Assert-Project ($readmeOutlines[$readme] -eq $readmeOutlines['README.md']) "$readme does not have the same sections as README.md (heading levels: $($readmeOutlines[$readme]) / $($readmeOutlines['README.md']))."
 }
 
 # 3. SettingsManager Module Verification
