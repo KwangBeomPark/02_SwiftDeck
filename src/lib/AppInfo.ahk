@@ -69,7 +69,7 @@ ShowAppInformation(parentHwnd := 0) {
 
     ; Developer Description
     infoGui.SetFont("s9 norm c" . THEME_MUTED, "Segoe UI")
-    infoGui.Add("Text", "x20 y40 w350 h60 BackgroundTrans", "A business operations practitioner passionate about office automation and daily productivity.`n👉 Click the GitHub icon on the right to view other office apps!")
+    infoGui.Add("Text", "x20 y40 w350 h60 BackgroundTrans", "A finance manager passionate about office automation and daily productivity.`n👉 Click the GitHub icon on the right to view other office apps!")
 
     picGithub := TryAddPicture(infoGui, "x380 y15 w64 h64 BackgroundTrans", githubBtnPath)
     if (picGithub)
@@ -109,15 +109,16 @@ ShowAppInformation(parentHwnd := 0) {
 
     ; 1. Application Overview
     infoGui.Add("GroupBox", "x20 y110 w440 h140 c" . THEME_ACCENT, "📊 Application Overview")
-    infoGui.Add("Text", "x35 y135 w190", "Installed version: " . g_appVersion)
-    txtUpdateStatus := infoGui.Add("Text", "x225 y135 w220", UpdateManager.GetStatusText())
-    infoGui.Add("Text", "x35 y160 w190", "📁 Favorites: " . folderCount . " registered")
-    infoGui.Add("Text", "x35 y185 w190", "⌨️ Prompts: " . promptCount . " total")
-    infoGui.Add("Text", "x245 y160 w190", "✏️ Hotstrings: " . hsTotal . " total")
+    infoGui.Add("Text", "x35 y133 w190", "Installed version: " . g_appVersion)
+    txtUpdateStatus := infoGui.Add("Text", "x225 y133 w220", UpdateManager.GetStatusText())
+    infoGui.Add("Text", "x35 y156 w190", "📁 Favorites: " . folderCount . " registered")
+    infoGui.Add("Text", "x35 y177 w190", "⌨️ Prompts: " . promptCount . " total")
+    infoGui.Add("Text", "x245 y156 w190", "🔀 Key Remaps: " . remapCount . " total")
+    ; Hotstrings come last in this column: their Auto/Menu line needs the free row below.
+    infoGui.Add("Text", "x245 y177 w190", "✏️ Hotstrings: " . hsTotal . " total")
     infoGui.SetFont("s9 c" . THEME_MUTED)
-    infoGui.Add("Text", "x255 y180 w180", "(Auto: " . hsSpaceCount . " / Menu: " . hsMenuCount . ")")
+    infoGui.Add("Text", "x255 y194 w180", "(Auto: " . hsSpaceCount . " / Menu: " . hsMenuCount . ")")
     infoGui.SetFont("s10 c" . THEME_TEXT)
-    infoGui.Add("Text", "x245 y185 w190", "🔀 Key Remaps: " . remapCount . " total")
 
     btnCheckUpdates := infoGui.Add("Button", "x35 y212 w175 h28", "🔍 Check for Updates")
     btnUpdateNow := infoGui.Add("Button", "x220 y212 w225 h28", "⬆ Update && Restart")
