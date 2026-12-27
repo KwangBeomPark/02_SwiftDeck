@@ -75,20 +75,54 @@ if ($null -ne $appVersion) {
     }
 }
 
-# 2.2 Relative links and images in the documents
+# 2.2 Relative links, images and heading links in the documents
 $docFiles = @(Get-ChildItem -LiteralPath $repoRoot -Filter '*.md' -File | Where-Object { $_.Name -match '^(README|CHANGELOG|RELEASE_)' }) +
     @(Get-ChildItem -LiteralPath (Join-Path $repoRoot 'docs') -Filter '*.md' -File -Recurse)
+# Windows ignores case in file names, GitHub does not: compare every part with the name on disk.
+function Test-ExactPath([string]$Path) {
+    try {
+        $full = [IO.Path]::GetFullPath($Path).TrimEnd('\')
+        while ($full.Length -gt $repoRoot.Length) {
+            $parent = [IO.Path]::GetDirectoryName($full)
+            $names = @([IO.Directory]::GetFileSystemEntries($parent) | ForEach-Object { [IO.Path]::GetFileName($_) })
+            if (-not ([string[]]$names).Contains([IO.Path]::GetFileName($full))) { return $false }
+            $full = $parent
+        }
+        return $true
+    } catch { return $false }
+}
+# The names GitHub gives the headings: lower case, punctuation and emoji dropped, spaces to hyphens.
+# The invisible U+FE0F and U+200D inside an emoji stay, so a link to such a heading needs %EF%B8%8F or %E2%80%8D.
+function Get-HeadingAnchors([string]$Path) {
+    $text = [IO.File]::ReadAllText($Path, [Text.Encoding]::UTF8) -replace '(?ms)^```.*?^```', ''
+    $list = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($heading in [regex]::Matches($text, '(?m)^#{1,6}[ \t]+(.+?)[ \t#]*\r?$')) {
+        $list.Add((($heading.Groups[1].Value.ToLowerInvariant() -replace '[^\p{L}\p{M}\p{N}\p{Pc}\u200D\- ]', '') -replace ' ', '-'))
+    }
+    return , $list
+}
 foreach ($doc in $docFiles) {
+    $docName = $doc.FullName.Substring($repoRoot.Length + 1)
     $docText = [IO.File]::ReadAllText($doc.FullName, [Text.Encoding]::UTF8)
     # Code samples may show link syntax that is not a link.
     $docText = $docText -replace '(?ms)^```.*?^```', '' -replace '`[^`\r\n]+`', ''
-    foreach ($match in [regex]::Matches($docText, '\]\(([^)#\s]+)|\bsrc="([^"#]+)"')) {
+    foreach ($match in [regex]::Matches($docText, '\]\(([^)\s]+)|\b(?:src|href)="([^"]+)"')) {
         $target = $match.Groups[1].Value + $match.Groups[2].Value
         if ($target -match '^[a-z][a-z0-9+.-]+:') { continue }
-        # Windows PowerShell throws on characters a path cannot hold.
-        $exists = $false
-        try { $exists = Test-Path -LiteralPath (Join-Path $doc.DirectoryName $target) } catch { $exists = $false }
-        Assert-Project $exists "Broken link in $($doc.FullName.Substring($repoRoot.Length + 1)): $target"
+        $path, $anchor = $target -split '#', 2
+        # "?raw=true" makes GitHub download the file and is not part of its name.
+        $path = [Uri]::UnescapeDataString(($path -replace '\?.*$', ''))
+        $file = $doc.FullName
+        if ($path) {
+            $file = Join-Path $doc.DirectoryName $path
+            $exists = Test-ExactPath $file
+            Assert-Project $exists "Broken link in ${docName}: $target"
+            if (-not $exists) { continue }
+        }
+        # List.Contains compares character by character; -contains skips invisible ones.
+        if ($anchor -and $file -like '*.md') {
+            Assert-Project (Get-HeadingAnchors $file).Contains([Uri]::UnescapeDataString($anchor)) "Broken heading link in ${docName}: $target"
+        }
     }
 }
 

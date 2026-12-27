@@ -43,5 +43,5 @@
 
 ## 5. 문서
 
-- 사용자에게 보이는 동작을 바꿨으면 `CHANGELOG.md`와 함께 README 세 개(`README.md`, `README.ko.md`, `README.pl.md`), 앱 안 매뉴얼(`src/lib/Manual.ahk`, 14개 언어를 함께 고칩니다. 줄 수와 꼭 들어갈 이름이 다르면 `static-check.ps1`이 멈춥니다), 소개 그림(`assets/swiftdeck_infographic.svg`)에 틀린 설명이 생기지 않았는지 봅니다. 기본 단축키는 `ConfigFiles.ahk`의 `ConfigGetFallbackAppSettings()`가 기준입니다.
+- 사용자에게 보이는 동작을 바꿨으면 `CHANGELOG.md`와 함께 README 세 개(`README.md`, `README.ko.md`, `README.pl.md`), 앱 안 매뉴얼(`src/lib/Manual.ahk`, 14개 언어를 함께 고칩니다. 줄 수와 꼭 들어갈 이름이 다르면 `static-check.ps1`이 멈춥니다), 소개 그림(`assets/swiftdeck_infographic.svg`), 한국어·영어·폴란드어로 하나씩 있는 한 장 매뉴얼(`docs/manual/`)과 자막 GIF(`assets/swiftdeck-*.gif`)에 틀린 설명이 생기지 않았는지 봅니다. 기본 단축키는 `ConfigFiles.ahk`의 `ConfigGetFallbackAppSettings()`가 기준입니다.
 - `src/lib/`에 파일을 더하거나 역할을 옮겼으면 [코드 지도](CODE_MAP.md)를 고칩니다.

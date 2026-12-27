@@ -2,6 +2,8 @@
 
 # ⚡ SwiftDeck: Skróty klawiszowe, automatyzacja promptów i wsparcie raportowania
 
+**[📘 Instrukcja na jednej stronie](#instrukcja-na-jednej-stronie)** · **[🎬 Pokaz (41 sekund)](#zobacz-jak-to-działa)** · **[⬇️ Pobierz instrukcję (PPT)](./docs/manual/SwiftDeck_Manual.pl.pptx?raw=true)**
+
 <p align="center">
   <img src="./assets/swiftdeck_infographic.svg" width="950" alt="SwiftDeck - Architektura techniczna i wydajność automatyzacji">
 </p>
@@ -12,13 +14,21 @@
 
 W codziennych zadaniach pracownicy wielokrotnie przeszukują te same foldery sieciowe, wprowadzają cykliczne zapytania SQL oraz wklejają powtarzalne teksty. Program udostępnia te czynności pod skrótami klawiszowymi, umożliwiając błyskawiczne otwieranie folderów roboczych i wstawianie szablonów raportowych bez zbędnych kliknięć myszą. `F1` otwiera menu folderów, a `Shift + Win + Spacja` menu promptów.
 
+## Instrukcja na jednej stronie
+
+<p align="center">
+  <a href="./docs/manual/SwiftDeck_Manual.pl.pptx?raw=true"><img src="./docs/manual/SwiftDeck_Manual.pl.png" width="926" alt="Instrukcja SwiftDeck na jednej stronie: menu folderów F1, zapisane prompty Win+Num 1, symbole v.v, zmiana klawiszy, trzy kroki na początek i pomoc w razie problemów"></a>
+</p>
+
+*Kliknij obraz, aby pobrać instrukcję PowerPoint z pokazem i pierwszą konfiguracją (3 slajdy, około 1,4 MB). Nagrania odtwarzają się w pokazie slajdów (F5). Inne języki:* [한국어](./docs/manual/SwiftDeck_Manual.ko.pptx?raw=true) · [English](./docs/manual/SwiftDeck_Manual.en.pptx?raw=true)
+
 ## Zobacz, jak to działa
 
 <p align="center">
-  <img src="./assets/swiftdeck-demo.en.gif" width="926" alt="Demo SwiftDeck z angielskimi napisami: otwieranie folderu z menu F1, wklejanie zapisanych promptów, wpisywanie symboli i zmienione klawisze">
+  <img src="./assets/swiftdeck-demo.pl.gif" width="926" alt="Demo SwiftDeck z polskimi napisami: otwieranie folderu z menu F1, wklejanie zapisanych promptów, wpisywanie symboli i zmienione klawisze">
 </p>
 
-*41 sekund, nagranie w Notatniku na przykładowych danych, z napisami po angielsku; czas oczekiwania wycięto. Zmiana klawiszy Caps Lock i F8 to przykład: żaden klawisz nie zmienia działania, dopóki tego nie ustawisz. Jak dodać własne foldery i prompty: [Pierwsza konfiguracja](#pierwsza-konfiguracja).*
+*41 sekund, nagranie w Notatniku na przykładowych danych; czas oczekiwania wycięto. Zmiana klawiszy Caps Lock i F8 to przykład: żaden klawisz nie zmienia działania, dopóki tego nie ustawisz. Jak dodać własne foldery i prompty: [Pierwsza konfiguracja](#pierwsza-konfiguracja).*
 
 ## Główne funkcje
 
@@ -57,7 +67,7 @@ Wydania SwiftDeck są opatrzone podpisem cyfrowym Authenticode (SHA-256 ze znacz
 2. **Prompt**: Naciśnij `F1` → **App Settings** → karta **Prompts** → **New**, wpisz tytuł i tekst, a potem kliknij **Add Prompt**. Po nowej instalacji sloty 1–3 zawierają już przykładowe prompty, więc w polu **Slot** wybierz pusty slot 4; wtedy od razu wkleisz prompt skrótem `Win + Numpad 4`. Na nagraniu poniżej slot 1 jest pusty.
 
 <p align="center">
-  <img src="./assets/swiftdeck-setup.en.gif" width="926" alt="32-sekundowa instrukcja z angielskimi napisami: dodanie folderu skrótem Ctrl+F1 w Eksploratorze, a potem dodanie promptu w oknie ustawień i wklejenie go skrótem Win+Num 1">
+  <img src="./assets/swiftdeck-setup.pl.gif" width="926" alt="32-sekundowa instrukcja z polskimi napisami: dodanie folderu skrótem Ctrl+F1 w Eksploratorze, a potem dodanie promptu w oknie ustawień i wklejenie go skrótem Win+Num 1">
 </p>
 
 ---

@@ -2,6 +2,8 @@
 
 # ⚡ SwiftDeck: Office Shortcut & Prompt Automation Suite
 
+**[📘 One-page guide](#one-page-guide)** · **[🎬 41-second demo](#see-it-in-action)** · **[⬇️ Download the manual (PPT)](./docs/manual/SwiftDeck_Manual.en.pptx?raw=true)**
+
 <p align="center">
   <img src="./assets/swiftdeck_infographic.svg" width="950" alt="SwiftDeck Technical Architecture and Key Performance Pipeline">
 </p>
@@ -11,6 +13,14 @@
 **SwiftDeck** is a practical Windows desktop productivity tool designed to help team members handle routine operational tasks more efficiently.
 
 In daily office administration and reporting, workers repeatedly navigate deep network folder paths, run recurring SQL/ERP queries, and paste standard text prompts. SwiftDeck puts these repetitive actions behind hotkeys, so users can jump to frequently used folders and insert standard report text without repetitive clicks. `F1` opens the folder menu and `Shift + Win + Space` opens the prompt menu.
+
+## One-Page Guide
+
+<p align="center">
+  <a href="./docs/manual/SwiftDeck_Manual.en.pptx?raw=true"><img src="./docs/manual/SwiftDeck_Manual.en.png" width="926" alt="SwiftDeck one-page guide: F1 folder menu, Win+Num 1 for saved prompts, v.v for symbols, remapping a key, three first-time steps, and what to do when something is in the way"></a>
+</p>
+
+*Click the picture to download the three-slide PowerPoint manual with the demo and the first-time setup (about 1.4 MB). The recordings play in the slide show (F5). Other languages:* [한국어](./docs/manual/SwiftDeck_Manual.ko.pptx?raw=true) · [Polski](./docs/manual/SwiftDeck_Manual.pl.pptx?raw=true)
 
 ## See It in Action
 
@@ -132,7 +142,7 @@ Release binaries should be uploaded to GitHub Releases, not committed to the rep
 
 - **Month-end closing folder access**: Press `F1` to open a menu of monthly closing folders, ERP downloads, evidence files, and shared drives — all within one click.
 - **SQL / AI prompt execution**: Press a registered shortcut or open the Quick Prompt Menu (`Shift + Win + Space`) to type any stored AI prompt or SQL query automatically.
-- **Standard email templates**: Type a short hotstring such as `;t1` to expand it instantly into a full report message, budget request, or daily cash update.
+- **Standard email templates**: Register a short hotstring such as `;t1`, and typing it expands into a full report message, budget request, or daily cash update.
 - **Quick Prompt Popup**: Browse and launch all prompts slot-by-slot from a popup menu at your mouse cursor — ideal for users managing multiple AI prompt libraries.
 - **Fatigue reduction**: Remap repetitive keyboard or mouse operations to reduce wrist strain during long Excel, ERP, or copy-paste work sessions.
 - **Team standardization**: One person shares their prompts and hotstrings as a catalog file, and colleagues add the items they need while keeping their own settings.
@@ -173,7 +183,7 @@ Release binaries should be uploaded to GitHub Releases, not committed to the rep
 | `Shift + Win + Space` | Open the **Quick Prompt Popup Menu** at mouse position |
 | `Ctrl + Win + Space` (Default) | Open the emoji and symbol picker |
 | `Ctrl + F1` (Default) | Add the current Explorer folder to Favorites. If the Favorites hotkey changes, SwiftDeck derives and displays a non-conflicting related shortcut. |
-| `;abbreviation` e.g. `;t1` | Expand a hotstring into long text or an email template |
+| Abbreviation, then `Space`, e.g. `_br` | Expand a hotstring into its text, here `Best regards,`. Your own can hold long text or an email template |
 | `Ctrl + Win + Esc` (Default) | Exit SwiftDeck |
 | `System Tray Menu` | Open App Settings and related management menus |
 
@@ -217,7 +227,7 @@ Catalogs do not contain favorite folders, key remaps, or general settings. To gi
 - The app asks GitHub once a day whether a new version exists, and downloads the installer from GitHub when you choose to update. Your settings and prompts are not sent.
 - Folder paths, prompts, hotstrings, and key remap settings are stored in local `.ini` files only. Catalogs are also kept on your PC, in `UserSetting\Catalog`, and leave it only when you send the file yourself.
 - **Folder paths are validated before they are opened**: SwiftDeck checks that the target exists and is a directory, and passes it as a quoted argument. It does not go through a command shell, so characters such as `&`, `|`, `>` and `<` in a folder name cannot chain commands — which is also why a normal folder like `Sales & Marketing` opens correctly rather than being refused.
-- **Releases are code-signed** from v1.4.0 with a Certum open-source developer certificate, and each one publishes a `SHA256SUMS.txt` so you can verify a download. See [What Windows Will Say](#-what-windows-will-say).
+- **Releases are code-signed** from v1.4.0 with a Certum open-source developer certificate, and each one publishes a `SHA256SUMS.txt` so you can verify a download. See [What Windows Will Say](#%EF%B8%8F-what-windows-will-say).
 - Avoid storing passwords, API keys, personal credentials, or highly confidential information in Prompt or Hotstring settings.
 - Review shared catalogs and `.ini` files carefully before distributing them to other users.
 

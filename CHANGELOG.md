@@ -154,7 +154,7 @@ A hardening release, plus the first code-signed build. Most of it fixes things t
 
 **Additions.** A built-in symbol set for the Emoji menu (arrows, currency, maths, marks, checks, brackets), editable Emoji and Exit hotkeys in the General tab, and version-stamped release assets (`SwiftDeck.v1.4.0.exe`).
 
-**Verifying this release.** From this version the executables are code-signed with a Certum open-source developer certificate, SHA-256 and timestamped, so Windows names the publisher and can tell that the file has not been altered since it was built. Measured on a machine with Smart App Control in enforcing mode: the signed build runs, where the unsigned build of the same app had been blocked outright. SmartScreen may still prompt on early downloads, since reputation is earned per certificate. Every release also publishes `SHA256SUMS.txt` with a digest for each downloadable binary — see [What Windows Will Say](README.md#-what-windows-will-say).
+**Verifying this release.** From this version the executables are code-signed with a Certum open-source developer certificate, SHA-256 and timestamped, so Windows names the publisher and can tell that the file has not been altered since it was built. Measured on a machine with Smart App Control in enforcing mode: the signed build runs, where the unsigned build of the same app had been blocked outright. SmartScreen may still prompt on early downloads, since reputation is earned per certificate. Every release also publishes `SHA256SUMS.txt` with a digest for each downloadable binary — see [What Windows Will Say](README.md#%EF%B8%8F-what-windows-will-say).
 
 
 ### Add Current Folder 오류 수정
