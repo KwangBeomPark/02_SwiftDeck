@@ -2,7 +2,7 @@
 
 # ⚡ SwiftDeck: Office Shortcut & Prompt Automation Suite
 
-**[📘 One-page guide](#one-page-guide)** · **[🎬 41-second demo](#see-it-in-action)** · **[⬇️ Download the manual (PPT)](./docs/manual/SwiftDeck_Manual.en.pptx?raw=true)**
+**[📘 One-page guide](#one-page-guide)** · **[🎬 41-second demo](#see-it-in-action)** · **[⬇️ Download the manual (PPT)](https://raw.githubusercontent.com/KwangBeomPark/02_SwiftDeck/main/docs/manual/SwiftDeck_Manual.en.pptx)**
 
 <p align="center">
   <img src="./assets/swiftdeck_infographic.svg" width="950" alt="SwiftDeck Technical Architecture and Key Performance Pipeline">
@@ -17,10 +17,10 @@ In daily office administration and reporting, workers repeatedly navigate deep n
 ## One-Page Guide
 
 <p align="center">
-  <a href="./docs/manual/SwiftDeck_Manual.en.pptx?raw=true"><img src="./docs/manual/SwiftDeck_Manual.en.png" width="926" alt="SwiftDeck one-page guide: F1 folder menu, Win+Num 1 for saved prompts, v.v for symbols, remapping a key, three first-time steps, and what to do when something is in the way"></a>
+  <a href="https://raw.githubusercontent.com/KwangBeomPark/02_SwiftDeck/main/docs/manual/SwiftDeck_Manual.en.pptx"><img src="./docs/manual/SwiftDeck_Manual.en.png" width="926" alt="SwiftDeck one-page guide: F1 folder menu, Win+Num 1 for saved prompts, v.v for symbols, remapping a key, three first-time steps, and what to do when something is in the way"></a>
 </p>
 
-*Click the picture to download the three-slide PowerPoint manual with the demo and the first-time setup (about 1.4 MB). The recordings play in the slide show (F5). Other languages:* [한국어](./docs/manual/SwiftDeck_Manual.ko.pptx?raw=true) · [Polski](./docs/manual/SwiftDeck_Manual.pl.pptx?raw=true)
+*Click the picture to download the three-slide PowerPoint manual with the demo and the first-time setup (about 1.4 MB). The recordings play in the slide show (F5). Other languages:* [한국어](https://raw.githubusercontent.com/KwangBeomPark/02_SwiftDeck/main/docs/manual/SwiftDeck_Manual.ko.pptx) · [Polski](https://raw.githubusercontent.com/KwangBeomPark/02_SwiftDeck/main/docs/manual/SwiftDeck_Manual.pl.pptx)
 
 ## See It in Action
 

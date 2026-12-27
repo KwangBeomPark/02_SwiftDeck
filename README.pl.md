@@ -2,7 +2,7 @@
 
 # ⚡ SwiftDeck: Skróty klawiszowe, automatyzacja promptów i wsparcie raportowania
 
-**[📘 Instrukcja na jednej stronie](#instrukcja-na-jednej-stronie)** · **[🎬 Pokaz (41 sekund)](#zobacz-jak-to-działa)** · **[⬇️ Pobierz instrukcję (PPT)](./docs/manual/SwiftDeck_Manual.pl.pptx?raw=true)**
+**[📘 Instrukcja na jednej stronie](#instrukcja-na-jednej-stronie)** · **[🎬 Pokaz (41 sekund)](#zobacz-jak-to-działa)** · **[⬇️ Pobierz instrukcję (PPT)](https://raw.githubusercontent.com/KwangBeomPark/02_SwiftDeck/main/docs/manual/SwiftDeck_Manual.pl.pptx)**
 
 <p align="center">
   <img src="./assets/swiftdeck_infographic.svg" width="950" alt="SwiftDeck - Architektura techniczna i wydajność automatyzacji">
@@ -17,10 +17,10 @@ W codziennej pracy biurowej i przy raportowaniu pracownicy wielokrotnie przechod
 ## Instrukcja na jednej stronie
 
 <p align="center">
-  <a href="./docs/manual/SwiftDeck_Manual.pl.pptx?raw=true"><img src="./docs/manual/SwiftDeck_Manual.pl.png" width="926" alt="Instrukcja SwiftDeck na jednej stronie: menu folderów F1, zapisane prompty Win+Num 1, symbole v.v, zmiana klawiszy, trzy kroki na początek i pomoc w razie problemów"></a>
+  <a href="https://raw.githubusercontent.com/KwangBeomPark/02_SwiftDeck/main/docs/manual/SwiftDeck_Manual.pl.pptx"><img src="./docs/manual/SwiftDeck_Manual.pl.png" width="926" alt="Instrukcja SwiftDeck na jednej stronie: menu folderów F1, zapisane prompty Win+Num 1, symbole v.v, zmiana klawiszy, trzy kroki na początek i pomoc w razie problemów"></a>
 </p>
 
-*Kliknij obraz, aby pobrać instrukcję PowerPoint z pokazem i pierwszą konfiguracją (3 slajdy, około 1,4 MB). Nagrania odtwarzają się w pokazie slajdów (F5). Inne języki:* [한국어](./docs/manual/SwiftDeck_Manual.ko.pptx?raw=true) · [English](./docs/manual/SwiftDeck_Manual.en.pptx?raw=true)
+*Kliknij obraz, aby pobrać instrukcję PowerPoint z pokazem i pierwszą konfiguracją (3 slajdy, około 1,4 MB). Nagrania odtwarzają się w pokazie slajdów (F5). Inne języki:* [한국어](https://raw.githubusercontent.com/KwangBeomPark/02_SwiftDeck/main/docs/manual/SwiftDeck_Manual.ko.pptx) · [English](https://raw.githubusercontent.com/KwangBeomPark/02_SwiftDeck/main/docs/manual/SwiftDeck_Manual.en.pptx)
 
 ## Zobacz, jak to działa
 

@@ -102,6 +102,7 @@ function Get-HeadingAnchors([string]$Path) {
     }
     return , $list
 }
+$rawAddress = 'https://raw.githubusercontent.com/KwangBeomPark/02_SwiftDeck/main/'
 foreach ($doc in $docFiles) {
     $docName = $doc.FullName.Substring($repoRoot.Length + 1)
     $docText = [IO.File]::ReadAllText($doc.FullName, [Text.Encoding]::UTF8)
@@ -109,13 +110,17 @@ foreach ($doc in $docFiles) {
     $docText = $docText -replace '(?ms)^```.*?^```', '' -replace '`[^`\r\n]+`', ''
     foreach ($match in [regex]::Matches($docText, '\]\(([^)\s]+)|\b(?:src|href)="([^"]+)"')) {
         $target = $match.Groups[1].Value + $match.Groups[2].Value
+        # A click on a github.com address of a PowerPoint file, relative ones included, ends in
+        # "Error loading page": GitHub opens it as a page. Only the raw address downloads it.
+        $fromRoot = $target.StartsWith($rawAddress, [StringComparison]::Ordinal)
+        if ($fromRoot) { $target = $target.Substring($rawAddress.Length) }
+        Assert-Project ($fromRoot -or $target -notmatch '\.pptx?(?:[?#]|$)') "PowerPoint link in $docName must start with ${rawAddress}: $target"
         if ($target -match '^[a-z][a-z0-9+.-]+:') { continue }
         $path, $anchor = $target -split '#', 2
-        # "?raw=true" makes GitHub download the file and is not part of its name.
         $path = [Uri]::UnescapeDataString(($path -replace '\?.*$', ''))
         $file = $doc.FullName
         if ($path) {
-            $file = Join-Path $doc.DirectoryName $path
+            $file = Join-Path $(if ($fromRoot) { $repoRoot } else { $doc.DirectoryName }) $path
             $exists = Test-ExactPath $file
             Assert-Project $exists "Broken link in ${docName}: $target"
             if (-not $exists) { continue }

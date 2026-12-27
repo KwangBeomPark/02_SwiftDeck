@@ -2,7 +2,7 @@
 
 # ⚡ SwiftDeck: 단축키 맵핑, 업무 프롬프트 및 리포트 작성 지원 도구
 
-**[📘 사용법 한 장으로 보기](#한-장-사용법)** · **[🎬 41초 영상 보기](#사용-모습-보기)** · **[⬇️ 매뉴얼 PPT 받기](./docs/manual/SwiftDeck_Manual.ko.pptx?raw=true)**
+**[📘 사용법 한 장으로 보기](#한-장-사용법)** · **[🎬 41초 영상 보기](#사용-모습-보기)** · **[⬇️ 매뉴얼 PPT 받기](https://raw.githubusercontent.com/KwangBeomPark/02_SwiftDeck/main/docs/manual/SwiftDeck_Manual.ko.pptx)**
 
 <p align="center">
   <img src="./assets/swiftdeck_infographic.svg" width="950" alt="SwiftDeck 아키텍처 및 핵심 성능 파이프라인 인포그래픽">
@@ -17,10 +17,10 @@
 ## 한 장 사용법
 
 <p align="center">
-  <a href="./docs/manual/SwiftDeck_Manual.ko.pptx?raw=true"><img src="./docs/manual/SwiftDeck_Manual.ko.png" width="926" alt="SwiftDeck 한 장 사용법: F1 폴더 메뉴, Win+Num 1 저장한 문구, v.v 부호, 키 바꿔 쓰기, 처음 한 번만 할 일 세 가지와 막힐 때 볼 것"></a>
+  <a href="https://raw.githubusercontent.com/KwangBeomPark/02_SwiftDeck/main/docs/manual/SwiftDeck_Manual.ko.pptx"><img src="./docs/manual/SwiftDeck_Manual.ko.png" width="926" alt="SwiftDeck 한 장 사용법: F1 폴더 메뉴, Win+Num 1 저장한 문구, v.v 부호, 키 바꿔 쓰기, 처음 한 번만 할 일 세 가지와 막힐 때 볼 것"></a>
 </p>
 
-*그림을 누르면 사용 영상과 처음 등록하는 방법까지 담은 3장짜리 PowerPoint 파일(약 1.4MB)을 받습니다. 영상은 슬라이드 쇼(F5)에서 움직입니다. 다른 언어:* [English](./docs/manual/SwiftDeck_Manual.en.pptx?raw=true) · [Polski](./docs/manual/SwiftDeck_Manual.pl.pptx?raw=true)
+*그림을 누르면 사용 영상과 처음 등록하는 방법까지 담은 3장짜리 PowerPoint 파일(약 1.4MB)을 받습니다. 영상은 슬라이드 쇼(F5)에서 움직입니다. 다른 언어:* [English](https://raw.githubusercontent.com/KwangBeomPark/02_SwiftDeck/main/docs/manual/SwiftDeck_Manual.en.pptx) · [Polski](https://raw.githubusercontent.com/KwangBeomPark/02_SwiftDeck/main/docs/manual/SwiftDeck_Manual.pl.pptx)
 
 ## 사용 모습 보기
 
