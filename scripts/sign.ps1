@@ -104,7 +104,9 @@ try {
     Remove-Item -LiteralPath $exe
     Write-SuiteReleaseMetadata $stagePath $version $provenance -Signed
     Remove-Item -LiteralPath (Join-Path $stagePath 'build-provenance.json')
-    $validation = { param($directory) Assert-SuiteRelease $directory $version (Get-GitHeadCommit $projectRoot) (Get-SuiteSourceDigest $projectRoot) }.GetNewClosure()
+    # Keep the scriptblock in script scope so dot-sourced Common/ReleaseSafety
+    # helpers (Get-GitHeadCommit, Get-SuiteSourceDigest, Assert-SuiteRelease) resolve.
+    $validation = { param($directory) Assert-SuiteRelease $directory $script:version (Get-GitHeadCommit $script:projectRoot) (Get-SuiteSourceDigest $script:projectRoot) }
     Move-SuiteRelease $projectRoot $stagePath $releasePath $validation
 } catch {
     Write-Warning "Release failed; diagnostic stage is retained: $stagePath. Review the error for restoration status if promotion had started."

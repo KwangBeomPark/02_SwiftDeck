@@ -128,6 +128,25 @@ try {
     }
     $signText = Get-Content -LiteralPath (Join-Path $repoRoot 'scripts\sign.ps1') -Raw
     Assert-Test ($signText -notmatch '--clobber|release delete|Start-Service') 'Unsafe signing/publication operation restored.'
+    $signCodeOnly = (($signText -split "`r?`n") | Where-Object { $_ -notmatch '^\s*#' }) -join "`n"
+    Assert-Test ($signCodeOnly -notmatch '\.GetNewClosure\(\)') 'sign.ps1 uses GetNewClosure(), which hides dot-sourced Common/ReleaseSafety functions in a fresh PowerShell session.'
+    $probeScriptPath = Join-Path $fixture 'probe-sign-scope.ps1'
+    $probeScriptBody = @'
+param([string]$CommonPath, [string]$SafetyPath, [string]$ProjectRoot)
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+. $CommonPath
+. $SafetyPath
+$script:projectRoot = $ProjectRoot
+$script:version = '1.5.2'
+$validation = { param($directory) "$directory|$($script:version)|$(Get-GitHeadCommit $script:projectRoot)|$(Get-SuiteSourceDigest $script:projectRoot)" }
+function Invoke-Probe { param([scriptblock]$Validate); & $Validate 'stage' }
+$out = Invoke-Probe $validation
+if ($out -notmatch '^stage\|1\.5\.2\|[0-9a-f]{40}\|[0-9a-f]{64}$') { throw "Unexpected validation output: $out" }
+'@
+    [IO.File]::WriteAllText($probeScriptPath, $probeScriptBody, [Text.UTF8Encoding]::new($false))
+    $scopeRes = Invoke-Native powershell.exe @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $probeScriptPath, (Join-Path $repoRoot 'scripts\Common.ps1'), (Join-Path $repoRoot 'scripts\ReleaseSafety.ps1'), $repoRoot) -MergeStdErr
+    Assert-Test ($scopeRes.ExitCode -eq 0) "Fresh PowerShell script-scope validation failed: $($scopeRes.Text)"
     $buildText = Get-Content -LiteralPath (Join-Path $repoRoot 'scripts\build.ps1') -Raw
     Assert-Test ($buildText -notmatch 'C:\\Dev\\GitHub\\06_Stepwise') 'Cross-project tool path restored.'
     $publishText = Get-Content -LiteralPath (Join-Path $repoRoot 'scripts\publish.ps1') -Raw
