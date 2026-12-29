@@ -14,6 +14,7 @@
 class HotstringManager {
     __New(parentGui) {
         this.applyWarning := ""
+        this.applyWarningShort := ""
         ; readOk: the groups came from a strict read, so saving them is safe.
         ; lastGood: the groups as last known to be on disk.
         this.readOk := false
@@ -69,7 +70,8 @@ class HotstringManager {
         this.cbGroup := guiObj.Add("DropDownList", "x" . (startX + 105) . " y" . (startY - 5) . " w195", [])
         guiObj.SetFont("c" . THEME_TEXT)
 
-        btnManageGrp := guiObj.Add("Button", "x" . (startX + 310) . " y" . (startY - 5) . " w95 h25", "⚙️ Groups")
+        this.btnManageGrp := guiObj.Add("Button", "x" . (startX + 310) . " y" . (startY - 5) . " w95 h25", "⚙️ Groups")
+        btnManageGrp := this.btnManageGrp
 
         this.txtDesc := guiObj.Add("Text", "x" . startX . " y" . (startY + 30) . " w400 c" . THEME_MUTED,
             "(Type abbreviation + ending character, e.g. Space/Enter/Tab)")
@@ -108,7 +110,7 @@ class HotstringManager {
         btnDown.OnEvent("Click", (*) => this.MoveItem(1))
 
         guiObj.SetFont("s9 c" . THEME_MUTED . " norm", "Segoe UI")
-        guiObj.Add("Text", "x" . startX . " y" . (startY + autoSaveOffset) . " w405 Center", "✓ Changes are saved and applied immediately.")
+        this.txtStatus := guiObj.Add("Text", "x" . startX . " y" . (startY + autoSaveOffset) . " w405 Center +0x80", "✓ Changes are saved and applied immediately.")
         guiObj.SetFont("s10 c" . THEME_TEXT . " norm", "Segoe UI")
 
         this.UpdateGroupsDdl()
@@ -122,10 +124,12 @@ class HotstringManager {
         if (this.isEditingPopup)
             return
         this.isEditingPopup := true
+        prevFocus := PopupCaptureFocus(this.mainHwnd)
         popup := ""
         locked := false
         CleanUpAndClose() {
             this.isEditingPopup := false
+            wasLocked := locked
             if (locked) {
                 locked := false
                 PopupUnlockOwner(this.mainHwnd)
@@ -134,17 +138,21 @@ class HotstringManager {
                 try popup.Destroy()
                 popup := ""
             }
+            if (wasLocked)
+                PopupRestoreFocus(prevFocus, this.btnManageGrp, this.cbGroup, this.lbItems)
         }
         try {
         locked := PopupLockOwner(this.mainHwnd)
-        popup := Gui("+AlwaysOnTop +Owner" . this.mainHwnd . " -MinimizeBox -MaximizeBox", "Manage Groups")
+        popup := Gui("+Owner" . this.mainHwnd . " -MinimizeBox -MaximizeBox", "Manage Groups")
+        popup.Opt("+OwnDialogs")
         popup.OnEvent("Close", (*) => CleanUpAndClose())
+        popup.OnEvent("Escape", (*) => CleanUpAndClose())
         popup.BackColor := "FFFFFF"
         popup.SetFont("s10 cBlack", "Segoe UI")
 
-        popup.Add("Text", "x15 y10 w300 c666666", "Add, rename, reorder, or delete hotstring groups.")
-        popup.SetFont("s8 c999999", "Segoe UI")
-        popup.Add("Text", "x15 y30 w300", "(Prefix with * when adding for menu-only group)")
+        popup.Add("Text", "x15 y10 w395 c666666", "Add, rename, reorder, or delete hotstring groups.")
+        popup.SetFont("s9 c595959", "Segoe UI")
+        popup.Add("Text", "x15 y30 w395", "(Prefix with * when adding for menu-only group)")
         popup.SetFont("s10 cBlack", "Segoe UI")
 
         ; Group ListBox
@@ -157,7 +165,7 @@ class HotstringManager {
         popup.SetFont("s9 cWhite norm", "Segoe UI")
         btnGUp := popup.Add("Button", "x290 y210 w58 h32", "▲ Up")
         btnGDown := popup.Add("Button", "x352 y210 w58 h32", "▼ Down")
-        popup.SetFont("s10 c" . THEME_TEXT . " norm", "Segoe UI")
+        popup.SetFont("s10 cBlack norm", "Segoe UI")
 
         ; Close button
         btnGClose := popup.Add("Button", "x290 y253 w120 h32", "Close")
@@ -226,6 +234,7 @@ class HotstringManager {
 
         btnGRename.OnEvent("Click", (*) => OnRename())
         OnRename() {
+            popup.Opt("+OwnDialogs")
             selectedIndex := GetSelectedIdx()
             if (selectedIndex == 0 || selectedIndex > this.groupOrder.Length)
                 return
@@ -236,7 +245,6 @@ class HotstringManager {
                 return
             }
 
-            popup.Opt("+OwnDialogs")
             ib := InputBox("Rename group '" . oldName . "' to:", "Rename Group", "w350 h120", oldName)
 
             if (ib.Result != "OK" || Trim(ib.Value) == "" || Trim(ib.Value) == oldName)
@@ -269,6 +277,7 @@ class HotstringManager {
 
         btnGDelete.OnEvent("Click", (*) => OnDelete())
         OnDelete() {
+            popup.Opt("+OwnDialogs")
             selectedIndex := GetSelectedIdx()
             if (selectedIndex == 0 || selectedIndex > this.groupOrder.Length)
                 return
@@ -298,6 +307,7 @@ class HotstringManager {
         btnGUp.OnEvent("Click", (*) => OnMove(-1))
         btnGDown.OnEvent("Click", (*) => OnMove(1))
         OnMove(dir) {
+            popup.Opt("+OwnDialogs")
             selectedIndex := GetSelectedIdx()
             if (selectedIndex == 0)
                 return
@@ -493,10 +503,15 @@ class HotstringManager {
         if (this.isEditingPopup)
             return
         this.isEditingPopup := true
+        prevFocus := PopupCaptureFocus(this.mainHwnd)
         popup := ""
         locked := false
         CleanUpAndClose() {
             this.isEditingPopup := false
+            wasLocked := locked
+            if (popup != "") {
+                try PopupUnregisterCtrlEnter(popup.Hwnd)
+            }
             if (locked) {
                 locked := false
                 PopupUnlockOwner(this.mainHwnd)
@@ -505,11 +520,15 @@ class HotstringManager {
                 try popup.Destroy()
                 popup := ""
             }
+            if (wasLocked)
+                PopupRestoreFocus(prevFocus, this.lbItems, this.btnAdd)
         }
         try {
         locked := PopupLockOwner(this.mainHwnd)
-        popup := Gui("+AlwaysOnTop +Owner" . this.mainHwnd . " -MinimizeBox -MaximizeBox", isEdit ? "Edit Hotstring" : "Add Hotstring")
+        popup := Gui("+Owner" . this.mainHwnd . " -MinimizeBox -MaximizeBox", isEdit ? "Edit Hotstring" : "Add Hotstring")
+        popup.Opt("+OwnDialogs")
         popup.OnEvent("Close", (*) => CleanUpAndClose())
+        popup.OnEvent("Escape", (*) => CleanUpAndClose())
         popup.BackColor := "FFFFFF"
         popup.SetFont("s10 cBlack", "Segoe UI")
 
@@ -546,14 +565,16 @@ class HotstringManager {
 
         ; Action buttons
         popup.SetFont("s10 cWhite bold", "Segoe UI")
-        btnConfirm := popup.Add("Button", "x215 y" . buttonY . " w200 h35", isEdit ? "💾 Save Changes" : "➕ Add Hotstring")
+        btnConfirm := popup.Add("Button", "x215 y" . buttonY . " w200 h35 Default", isEdit ? "💾 Save Changes" : "➕ Add Hotstring")
         popup.SetFont("s10 cBlack norm", "Segoe UI")
         btnConfirm.OnEvent("Click", (*) => OnConfirm())
+        PopupRegisterCtrlEnter(popup, (*) => OnConfirm())
 
         btnCancel := popup.Add("Button", "x15 y" . buttonY . " w190 h35", "Cancel")
         btnCancel.OnEvent("Click", (*) => CleanUpAndClose())
 
         OnConfirm() {
+            popup.Opt("+OwnDialogs")
             triggerText := Trim(edtKey.Value)
             replacementText := Trim(edtVal.Value)
             if (triggerText == "" || replacementText == "") {
@@ -671,6 +692,7 @@ class HotstringManager {
     ; applyWarning for the feedback that follows.
     SaveSettings(showFeedback := true) {
         this.applyWarning := ""
+        this.applyWarningShort := ""
         ; saveConflict: the last save was refused because the file changed.
         this.saveConflict := false
         if !this.readOk {
@@ -709,11 +731,14 @@ class HotstringManager {
             this.saveConflict := (err is ConfigChangedError) || (reloaded && this.diskFingerprint !== previousFingerprint)
             this.UpdateGroupsDdl(currentGroup)
             this.RefreshList()
-            if (reloaded && this.saveConflict)
+            if (reloaded && this.saveConflict) {
+                UpdateInlineStatus(this.txtStatus, "⚠️ File changed outside — list reloaded", true)
                 ConfigReportChangedOutside()
-            else
+            } else {
+                UpdateInlineStatus(this.txtStatus, "⚠️ Save failed — previous list kept", true)
                 MsgBox("❌ The hotstring change could not be saved and was not applied.`n`nError: " . err.Message,
                     "Save Failed", 262160)
+            }
             return false
         }
         ; What the file now holds, from the copy that became it: reading the
@@ -732,14 +757,17 @@ class HotstringManager {
             BuildEmojiMenu()
         } catch Error as err {
             this.applyWarning := "⚠️ Saved, but not active until SwiftDeck is reloaded"
+            this.applyWarningShort := "⚠️ Saved — reload SwiftDeck to activate"
             MsgBox("⚠️ The hotstring change was saved, but the running app could not activate it.`n`n"
                 . "Reload SwiftDeck to apply the saved change.`n`nError: " . err.Message,
                 "Apply Failed", 262160)
             return true
         }
-        if (failedItems.Length > 0)
+        if (failedItems.Length > 0) {
             this.applyWarning := "⚠️ Saved, but " . failedItems.Length . " hotstring(s) could not be activated: "
                 . FormatShortList(failedItems)
+            this.applyWarningShort := "⚠️ Saved — " . failedItems.Length . " hotstring(s) could not be activated"
+        }
 
         if (overwroteWarning != "")
             MsgBox("⚠️ " . overwroteWarning, "Saved (Backup Preserved)", 262192)
@@ -751,9 +779,14 @@ class HotstringManager {
     ; Callers pass the success wording. A problem found by the save just made
     ; replaces it, so the message never calls a hotstring active that is not.
     ShowAutoSaveFeedback(message := "✅ Saved and applied") {
-        if (this.applyWarning != "")
+        if (this.applyWarning != "") {
+            if this.HasOwnProp("txtStatus")
+                UpdateInlineStatus(this.txtStatus, this.applyWarningShort != "" ? this.applyWarningShort : this.applyWarning, true)
             ShowFeedbackToolTip(this.applyWarning, 5000)
-        else
+        } else {
+            if this.HasOwnProp("txtStatus")
+                UpdateInlineStatus(this.txtStatus, message, false)
             ShowFeedbackToolTip(message)
+        }
     }
 }

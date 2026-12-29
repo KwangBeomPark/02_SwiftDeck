@@ -124,7 +124,7 @@ class PromptManager {
         btnDown.OnEvent("Click", (*) => this.MoveItem(1))
 
         guiObj.SetFont("s9 c" . THEME_MUTED . " norm", "Segoe UI")
-        guiObj.Add("Text", "x" . startX . " y" . (startY + autoSaveOffset) . " w405 Center", "✓ Changes are saved and applied immediately.")
+        this.txtStatus := guiObj.Add("Text", "x" . startX . " y" . (startY + autoSaveOffset) . " w405 Center +0x80", "✓ Changes are saved and applied immediately.")
         guiObj.SetFont("s10 c" . THEME_TEXT . " norm", "Segoe UI")
 
         this.RefreshList()
@@ -134,10 +134,18 @@ class PromptManager {
         if (this.isEditingPopup)
             return
         this.isEditingPopup := true
+        prevFocus := PopupCaptureFocus(this.mainHwnd)
         popup := ""
         locked := false
+        translating := false
+        translateCancelled := false
         CleanUpAndClose() {
+            translateCancelled := true
             this.isEditingPopup := false
+            wasLocked := locked
+            if (popup != "") {
+                try PopupUnregisterCtrlEnter(popup.Hwnd)
+            }
             if (locked) {
                 locked := false
                 PopupUnlockOwner(this.mainHwnd)
@@ -146,11 +154,15 @@ class PromptManager {
                 try popup.Destroy()
                 popup := ""
             }
+            if (wasLocked)
+                PopupRestoreFocus(prevFocus, this.lbItems, this.btnAdd)
         }
         try {
         locked := PopupLockOwner(this.mainHwnd)
-        popup := Gui("+AlwaysOnTop +Owner" . this.mainHwnd . " -MinimizeBox -MaximizeBox", isEdit ? "Edit Prompt" : "Add Prompt")
+        popup := Gui("+Owner" . this.mainHwnd . " -MinimizeBox -MaximizeBox", isEdit ? "Edit Prompt" : "Add Prompt")
+        popup.Opt("+OwnDialogs")
         popup.OnEvent("Close", (*) => CleanUpAndClose())
+        popup.OnEvent("Escape", (*) => CleanUpAndClose())
         popup.BackColor := "FFFFFF"
         popup.SetFont("s10 cBlack", "Segoe UI")
 
@@ -185,7 +197,7 @@ class PromptManager {
         btnInsertKey := popup.Add("Button", "x315 y65 w100 h24", "Insert Key ▼")
         popup.SetFont("s10 cBlack norm", "Segoe UI")
 
-        edtMsg := popup.Add("Edit", "x15 y95 w400 h120 Multi", mVal)
+        edtMsg := popup.Add("Edit", "x15 y95 w400 h120 Multi WantReturn", mVal)
         ; Keep the caret at the end whenever the text is set from code, so
         ; Insert Key still appends when the content box was never clicked.
         ; Setting .Value moves the caret back to the start.
@@ -258,6 +270,9 @@ class PromptManager {
         btnTranslate.OnEvent("Click", (*) => OnTranslate())
 
         OnTranslate() {
+            if (translating)
+                return
+            popup.Opt("+OwnDialogs")
             srcText := Trim(edtMsg.Value)
             if (srcText == "")
                 return
@@ -265,34 +280,57 @@ class PromptManager {
             langMap := ["ko", "en", "pl", "de", "fr", "es"]
             targetLang := langMap[ddlLang.Value]
 
-            ToolTip("⏳ Translating...")
-            WinSetEnabled(0, popup.Hwnd)
-            
-            ; GoogleTranslate reports failure as "" rather than throwing, so the
-            ; empty branch is the only failure path — a catch here would be dead
-            ; code. The window is re-enabled below whatever the outcome.
-            translatedText := GoogleTranslate(srcText, targetLang)
+            translating := true
+            translateCancelled := false
+            busyControls := [edtTitle, ddlTargetSlot, ddlLang, btnTranslate, btnInsertKey, edtMsg, btnConfirm]
+            ; Move keyboard focus to Cancel before disabling the focused Translate
+            ; button so Esc and Tab continue working throughout the request.
+            try btnCancel.Focus()
+            for ctrl in busyControls
+                ctrl.Enabled := false
+            btnTranslate.Text := "Working…"
+
+            translatedText := ""
+            try {
+                ; Cancel and Esc remain enabled while polling so slow or blocked
+                ; corporate proxies never freeze the popup.
+                translatedText := GoogleTranslate(srcText, targetLang, () => translateCancelled)
+            } finally {
+                translating := false
+                if (!translateCancelled && popup != "" && WinExist(popup.Hwnd)) {
+                    for ctrl in busyControls
+                        ctrl.Enabled := true
+                    btnTranslate.Text := "🌐 Translate"
+                    try edtMsg.Focus()
+                }
+            }
+
+            if (translateCancelled || popup == "" || !WinExist(popup.Hwnd))
+                return
+
             if (translatedText != "") {
                 edtMsg.Value := translatedText
                 MoveMsgCaretToEnd()
-            } else
+            } else {
+                popup.Opt("+OwnDialogs")
                 MsgBox("Translation failed.`n`nThe service could not be reached, or it returned"
                     . " nothing usable. Your text was left unchanged.", "Translation Failed", 262160)
-            
-            WinSetEnabled(1, popup.Hwnd)
-            WinActivate(popup.Hwnd)
-            ToolTip()
+            }
         }
 
         popup.SetFont("s10 cWhite bold", "Segoe UI")
-        btnConfirm := popup.Add("Button", "x225 y230 w190 h35", isEdit ? "💾 Modify Prompt" : "➕ Add Prompt")
+        btnConfirm := popup.Add("Button", "x225 y230 w190 h35 Default", isEdit ? "💾 Modify Prompt" : "➕ Add Prompt")
         popup.SetFont("s10 cBlack norm", "Segoe UI")
         btnConfirm.OnEvent("Click", (*) => OnConfirm())
+        PopupRegisterCtrlEnter(popup, (*) => OnConfirm())
 
         btnCancel := popup.Add("Button", "x15 y230 w190 h35", "Cancel")
         btnCancel.OnEvent("Click", (*) => CleanUpAndClose())
 
         OnConfirm() {
+            if (translating)
+                return
+            popup.Opt("+OwnDialogs")
             t := Trim(edtTitle.Value)
             m := Trim(edtMsg.Value)
             if (t == "") {
@@ -608,11 +646,14 @@ class PromptManager {
             if (reloaded && this.HasOwnProp("ddlNumpad"))
                 this.UpdateSlotChoices()
             this.RefreshList()
-            if (reloaded && (err is ConfigChangedError || this.diskFingerprint !== previousFingerprint))
+            if (reloaded && (err is ConfigChangedError || this.diskFingerprint !== previousFingerprint)) {
+                UpdateInlineStatus(this.txtStatus, "⚠️ File changed outside — list reloaded", true)
                 ConfigReportChangedOutside()
-            else
+            } else {
+                UpdateInlineStatus(this.txtStatus, "⚠️ Save failed — previous list kept", true)
                 MsgBox("❌ The prompt change could not be saved and was not applied.`n`nError: " . err.Message,
                     "Save Failed", 262160)
+            }
             return false
         }
         ; Keep the copy in memory equal to what the file reads back — a save
@@ -638,6 +679,8 @@ class PromptManager {
     }
 
     ShowAutoSaveFeedback(message := "✅ Saved and applied") {
+        if this.HasOwnProp("txtStatus")
+            UpdateInlineStatus(this.txtStatus, message, false)
         ShowFeedbackToolTip(message)
     }
 }

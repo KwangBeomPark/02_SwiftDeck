@@ -233,12 +233,12 @@ EmojiCategoryTakesGroup(category, groupName) {
     return false
 }
 
-; "→   Right  [>>]" for a symbol with a trigger, "⇒   Double right" without one.
+; "→   Right`t>>" for a symbol with a trigger, "⇒   Double right" without one.
 EmojiEntryLabel(entry) {
     label := SafeMenuLabel(entry.Text, "Text")
     if (entry.Name != "")
         label .= "   " . entry.Name
     if (entry.Trigger != "")
-        label .= "  [" . SafeMenuLabel(entry.Trigger, "Trigger", 20) . "]"
+        label .= "`t" . SafeMenuLabel(entry.Trigger, "Trigger", 20)
     return label
 }

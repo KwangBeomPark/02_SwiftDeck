@@ -85,7 +85,7 @@ W żadnym przypadku nie wyłączaj inteligentnej kontroli aplikacji, aby obejś�
 Podpis instalatora i suma SHA-256 to dwa osobne sprawdzenia. Każde nowe wydanie zawiera pliki `SHA256SUMS.txt` i `build-manifest.json`:
 
 ```powershell
-Get-FileHash .\App02_SwiftDeck_Setup_v1.5.1.exe -Algorithm SHA256
+Get-FileHash .\App02_SwiftDeck_Setup_v1.5.2.exe -Algorithm SHA256
 ```
 
 Wyświetlona suma musi być taka sama jak w wierszu z nazwą tego pliku w `SHA256SUMS.txt`. Jeśli jest inna, usuń plik i pobierz go ponownie.

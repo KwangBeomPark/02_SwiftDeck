@@ -1,7 +1,7 @@
 #Requires AutoHotkey v2.0
 #SingleInstance Force
 ;@Ahk2Exe-SetName SwiftDeck
-;@Ahk2Exe-SetVersion 1.5.1.0
+;@Ahk2Exe-SetVersion 1.5.2.0
 ;@Ahk2Exe-SetDescription SwiftDeck - FinOps Automation & HotKey Suite
 ;@Ahk2Exe-SetMainIcon ..\assets\SwiftDeck.ico
 
@@ -10,7 +10,7 @@
 ; =============================================================================
 
 ; [Global] Display version shown in the app UI
-global g_appVersion := "1.5.1"
+global g_appVersion := "1.5.2"
 
 ; [Global] All active settings live beside the executable; Roaming originals stay untouched.
 global g_targetFolder := A_ScriptDir . "\UserSetting\"
@@ -283,10 +283,10 @@ SetupTrayMenu(settings) {
     promptMenuHK := FormatHotkeyForMenu(GetPromptMenuHotkey())
     exitHK := FormatHotkeyForMenu(settings.ExitHotkey)
 
-    foldersLabel := "📂 Open Folders Menu (" . mainHK . ")"
+    foldersLabel := "📂 Open Folders Menu`t" . mainHK
     A_TrayMenu.Add(foldersLabel, (*) => ShowFavoritesMenu())
-    A_TrayMenu.Add("⌨️ Quick Prompts Menu (" . promptMenuHK . ")", (*) => ShowPromptMenu())
-    A_TrayMenu.Add("😀 Emoji && Symbols (" . emojiHK . ")", ShowEmojiMenu)
+    A_TrayMenu.Add("⌨️ Quick Prompts Menu`t" . promptMenuHK, (*) => ShowPromptMenu())
+    A_TrayMenu.Add("😀 Emoji && Symbols`t" . emojiHK, ShowEmojiMenu)
     A_TrayMenu.Add()
     A_TrayMenu.Add("⚙️ App Settings", (*) => DashboardManager.Show(1))
     A_TrayMenu.Add("📁 Open Settings Folder", (*) => OpenFolder(ConfigGetSettingsFolder()))
@@ -296,7 +296,7 @@ SetupTrayMenu(settings) {
     A_TrayMenu.Add("🔍 Check for Updates", (*) => UpdateManager.CheckForUpdates(true))
     A_TrayMenu.Add()
     A_TrayMenu.Add("🔄 Reload App", RequestReloadApp)
-    A_TrayMenu.Add("❌ Exit App (" . exitHK . ")", RequestExitApp)
+    A_TrayMenu.Add("❌ Exit App`t" . exitHK, RequestExitApp)
 
     ; Double-click tray icon to open favorites menu
     A_TrayMenu.Default := foldersLabel

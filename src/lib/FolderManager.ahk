@@ -77,7 +77,7 @@ class FolderManager {
         guiObj.SetFont("s9 c" . THEME_MUTED . " norm", "Segoe UI")
         this.txtHotkeyHint := guiObj.Add("Text", "x" . startX . " y" . (startY + hintOffset) . " w405 Center",
             "💡 Press " . FormatHotkeyDisplay(settings.MainHotkey) . " anywhere to open the folder menu.")
-        guiObj.Add("Text", "x" . startX . " y" . (startY + autoSaveOffset) . " w405 Center", "✓ Changes are saved and applied immediately.")
+        this.txtStatus := guiObj.Add("Text", "x" . startX . " y" . (startY + autoSaveOffset) . " w405 Center +0x80", "✓ Changes are saved and applied immediately.")
         guiObj.SetFont("s10 c" . THEME_TEXT . " norm", "Segoe UI")
 
         this.btnAdd := btnAddDir
@@ -220,10 +220,15 @@ class FolderManager {
         if (this.isEditingPopup)
             return
         this.isEditingPopup := true
+        prevFocus := PopupCaptureFocus(this.mainHwnd)
         popup := ""
         locked := false
         CleanUpAndClose() {
             this.isEditingPopup := false
+            wasLocked := locked
+            if (popup != "") {
+                try PopupUnregisterCtrlEnter(popup.Hwnd)
+            }
             if (locked) {
                 locked := false
                 PopupUnlockOwner(this.mainHwnd)
@@ -232,11 +237,15 @@ class FolderManager {
                 try popup.Destroy()
                 popup := ""
             }
+            if (wasLocked)
+                PopupRestoreFocus(prevFocus, this.lbItems, this.btnAdd)
         }
         try {
         locked := PopupLockOwner(this.mainHwnd)
-        popup := Gui("+AlwaysOnTop +Owner" . this.mainHwnd . " -MinimizeBox -MaximizeBox", "Edit Folder")
+        popup := Gui("+Owner" . this.mainHwnd . " -MinimizeBox -MaximizeBox", "Edit Folder")
+        popup.Opt("+OwnDialogs")
         popup.OnEvent("Close", (*) => CleanUpAndClose())
+        popup.OnEvent("Escape", (*) => CleanUpAndClose())
         popup.BackColor := "FFFFFF"
         popup.SetFont("s10 cBlack", "Segoe UI")
 
@@ -249,22 +258,23 @@ class FolderManager {
 
         btnBrowse.OnEvent("Click", (*) => OnBrowse())
         OnBrowse() {
-            popup.Opt("-AlwaysOnTop")
+            popup.Opt("+OwnDialogs")
             selectedDir := DirSelect("*" . edtPath.Value, 3, "Select a folder")
-            popup.Opt("+AlwaysOnTop")
             if (selectedDir != "")
                 edtPath.Value := selectedDir
         }
 
         popup.SetFont("s10 cWhite bold", "Segoe UI")
-        btnConfirm := popup.Add("Button", "x215 y200 w200 h35", "💾 Save Changes")
+        btnConfirm := popup.Add("Button", "x215 y200 w200 h35 Default", "💾 Save Changes")
         popup.SetFont("s10 cBlack norm", "Segoe UI")
         btnConfirm.OnEvent("Click", (*) => OnConfirm())
+        PopupRegisterCtrlEnter(popup, (*) => OnConfirm())
 
         btnCancel := popup.Add("Button", "x15 y200 w190 h35", "Cancel")
         btnCancel.OnEvent("Click", (*) => CleanUpAndClose())
 
         OnConfirm() {
+            popup.Opt("+OwnDialogs")
             n := Trim(edtName.Value)
             p := Trim(edtPath.Value)
             if (n == "" || p == "") {
@@ -299,19 +309,13 @@ class FolderManager {
     }
 
     AddFolder() {
-        ; Temporarily disable AlwaysOnTop of parentGui / main window & set dialog ownership
-        this.parentGui.Opt("-AlwaysOnTop +OwnDialogs")
-        WinSetAlwaysOnTop(0, this.mainHwnd)
+        this.parentGui.Opt("+OwnDialogs")
 
         ; 3 = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE
         selectedDir := DirSelect("*" . A_MyDocuments, 3, "Select a folder to add to Favorites")
 
-        if (selectedDir == "") {
-            ; Restore AlwaysOnTop before returning
-            this.parentGui.Opt("+AlwaysOnTop")
-            WinSetAlwaysOnTop(1, this.mainHwnd)
+        if (selectedDir == "")
             return
-        }
 
         defaultName := GetFileName(selectedDir)
         if (defaultName == "")
@@ -319,10 +323,6 @@ class FolderManager {
 
         ib := InputBox("Enter a nickname for this folder:`nPath: " . selectedDir,
             "Add Folder", "w350 h150", defaultName)
-
-        ; Restore AlwaysOnTop
-        this.parentGui.Opt("+AlwaysOnTop")
-        WinSetAlwaysOnTop(1, this.mainHwnd)
 
         if (ib.Result != "OK" || Trim(ib.Value) == "")
             return
@@ -371,11 +371,14 @@ class FolderManager {
             }
             this.saveConflict := (err is ConfigChangedError) || (reloaded && this.diskFingerprint !== previousFingerprint)
             this.RefreshList()
-            if (reloaded && this.saveConflict)
+            if (reloaded && this.saveConflict) {
+                UpdateInlineStatus(this.txtStatus, "⚠️ File changed outside — list reloaded", true)
                 ConfigReportChangedOutside()
-            else
+            } else {
+                UpdateInlineStatus(this.txtStatus, "⚠️ Save failed — previous list kept", true)
                 MsgBox("❌ The folder change could not be saved and was not applied.`n`nError: " . err.Message,
                     "Save Failed", 262160)
+            }
             return false
         }
         ; What the file now holds, from the copy that became it: reading the
@@ -394,6 +397,8 @@ class FolderManager {
     }
 
     ShowAutoSaveFeedback(message := "✅ Saved and applied") {
+        if this.HasOwnProp("txtStatus")
+            UpdateInlineStatus(this.txtStatus, message, false)
         ShowFeedbackToolTip(message)
     }
 }

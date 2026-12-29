@@ -5,6 +5,7 @@
 ; and adding or switching must change nothing but what was asked.
 
 #Include ..\src\lib\Catalog.ahk
+#Include ..\src\lib\CatalogManager.ahk
 TestInitSettingsEnv("catalog-tests")
 
 PromptText(promptData) {
@@ -291,6 +292,35 @@ importStrayCount := 0
 loop files, CatalogGetFolder() . "*.import.*"
     importStrayCount++
 AssertEqual(importStrayCount, 0, "CatalogImport leaves no temporary .import.* files behind")
+
+; --- P0: ListView header sorting disabled so checked row indexes match rows[] ---
+testGui := Gui()
+lvAdd := testGui.Add("ListView", CatalogManager.ADD_LV_OPTIONS, ["Item", "Content"])
+lvExp := testGui.Add("ListView", CatalogManager.EXPORT_LV_OPTIONS, ["Share", "Items"])
+AssertTrue((ControlGetStyle(lvAdd.Hwnd) & 0x8000) != 0, "Catalog add ListView sets LVS_NOSORTHEADER (NoSortHdr)")
+AssertTrue((ControlGetStyle(lvExp.Hwnd) & 0x8000) != 0, "Catalog export ListView sets LVS_NOSORTHEADER (NoSortHdr)")
+
+addRows := [{ Kind: "Prompt", Slot: 1, Index: 1 }, { Kind: "Prompt", Slot: 2, Index: 1 }]
+lvAdd.Add(, "Zebra", "First inserted")
+lvAdd.Add(, "Alpha", "Second inserted")
+lvAdd.Modify(2, "Check")
+picks := CatalogManager.CollectCheckedRows(lvAdd, addRows)
+AssertEqual(picks.Length, 1, "CollectCheckedRows returns one checked add item")
+AssertEqual(picks[1].Slot, 2, "Checked row 2 maps to Slot 2 in insertion order")
+AssertEqual(lvAdd.GetText(1, 1), "Zebra", "First row stays in insertion order")
+lvAdd.Modify(0, "-Check")
+lvAdd.Modify(1, "Check")
+picks := CatalogManager.CollectCheckedRows(lvAdd, addRows)
+AssertEqual(picks.Length . ":" . picks[1].Slot, "1:1", "Checked row 1 maps to Slot 1")
+
+expRows := [{ Slot: 9 }, { Section: "Group_Space_Alpha" }]
+lvExp.Add(, "Zebra slot", "1 prompt(s)")
+lvExp.Add(, "Alpha group", "1 hotstring(s)")
+lvExp.Modify(2, "Check")
+expPicks := CatalogManager.CollectCheckedRows(lvExp, expRows)
+AssertEqual(expPicks.Length, 1, "CollectCheckedRows returns one checked export item")
+AssertEqual(expPicks[1].Section, "Group_Space_Alpha", "Checked export row 2 maps to Group_Space_Alpha")
+testGui.Destroy()
 
 TestFinishDirectory(g_targetFolder)
 TestsPassed("Catalog")

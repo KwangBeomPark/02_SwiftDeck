@@ -15,6 +15,18 @@
 ; =================================================================================
 class CatalogManager {
     static instance := ""
+    static ADD_LV_OPTIONS := "x20 y126 w600 h270 Checked Grid NoSortHdr"
+    static EXPORT_LV_OPTIONS := "x20 y52 w380 h230 Checked NoSortHdr"
+
+    static CollectCheckedRows(lv, rows) {
+        picks := []
+        row := 0
+        while (row := lv.GetNext(row, "Checked")) {
+            if (row >= 1 && row <= rows.Length)
+                picks.Push(rows[row])
+        }
+        return picks
+    }
 
     ; onChange runs after the user's own settings changed, so the settings
     ; window can re-read its tabs.
@@ -44,7 +56,7 @@ class CatalogManager {
     }
 
     BuildUI() {
-        options := "+AlwaysOnTop -MinimizeBox -MaximizeBox" . GetFittingGuiOptions(640, 515)
+        options := "-MinimizeBox -MaximizeBox" . GetFittingGuiOptions(640, 515)
         if (this.ownerHwnd && WinExist(Integer(this.ownerHwnd))) {
             this.ownerLocked := PopupLockOwner(this.ownerHwnd)
             options .= " +Owner" . Integer(this.ownerHwnd)
@@ -70,7 +82,7 @@ class CatalogManager {
         g.SetFont("s9 c" . THEME_MUTED, "Segoe UI")
         this.txtInfo := g.Add("Text", "x20 y104 w600 h18 BackgroundTrans")
         g.SetFont("s10 cBlack", "Segoe UI")
-        this.lv := g.Add("ListView", "x20 y126 w600 h270 Checked Grid", ["Item", "Content"])
+        this.lv := g.Add("ListView", CatalogManager.ADD_LV_OPTIONS, ["Item", "Content"])
         this.lv.ModifyCol(1, 240)
         this.lv.ModifyCol(2, 335)
         g.SetFont("s10 c" . THEME_TEXT, "Segoe UI")
@@ -201,11 +213,7 @@ class CatalogManager {
     }
 
     CheckedPicks() {
-        picks := []
-        row := 0
-        while (row := this.lv.GetNext(row, "Checked"))
-            picks.Push(this.rows[row])
-        return picks
+        return CatalogManager.CollectCheckedRows(this.lv, this.rows)
     }
 
     ; The hotstrings and menus run from the files, and the settings tabs show
@@ -220,6 +228,7 @@ class CatalogManager {
     }
 
     AddChecked() {
+        this.gui.Opt("+OwnDialogs")
         picks := this.CheckedPicks()
         if (picks.Length == 0) {
             MsgBox("Check the items to add first.", "Add to Mine", 262208)
@@ -296,6 +305,7 @@ class CatalogManager {
     }
 
     SwitchToCatalog() {
+        this.gui.Opt("+OwnDialogs")
         if (this.current == "")
             return
         catalog := this.current
@@ -364,6 +374,7 @@ class CatalogManager {
     }
 
     DeleteCatalog() {
+        this.gui.Opt("+OwnDialogs")
         entry := this.SelectedEntry()
         if (entry == "")
             return
@@ -380,6 +391,7 @@ class CatalogManager {
     }
 
     ImportCatalog() {
+        this.gui.Opt("+OwnDialogs")
         source := FileSelect(3, , "Import a SwiftDeck catalog", "SwiftDeck catalog (*." . CatalogGetExtension() . ")")
         if (source == "")
             return
@@ -401,6 +413,7 @@ class CatalogManager {
     }
 
     ShowExportDialog() {
+        this.gui.Opt("+OwnDialogs")
         try {
             current := CatalogReadCurrentSettings()
             prompts := current.Prompts
@@ -426,7 +439,7 @@ class CatalogManager {
         }
         try {
             locked := PopupLockOwner(ownerHwnd)
-            dlg := Gui("+AlwaysOnTop +Owner" . ownerHwnd . " -MinimizeBox -MaximizeBox", "Export My Catalog")
+            dlg := Gui("+Owner" . ownerHwnd . " -MinimizeBox -MaximizeBox", "Export My Catalog")
             this.FillExportDialog(dlg, prompts, names, hotstrings, CloseDialog)
             ShowCenteredOnMouse(dlg, "w420 h395")
         } catch Error as err {
@@ -445,7 +458,7 @@ class CatalogManager {
         dlg.Add("Text", "x20 y20 w70", "Name:")
         dlg.SetFont("cBlack")
         edtName := dlg.Add("Edit", "x90 y16 w310", "My SwiftDeck catalog")
-        lv := dlg.Add("ListView", "x20 y52 w380 h230 Checked", ["Share", "Items"])
+        lv := dlg.Add("ListView", CatalogManager.EXPORT_LV_OPTIONS, ["Share", "Items"])
         dlg.SetFont("c" . THEME_TEXT)
         rows := []
         loop 10 {
@@ -475,6 +488,7 @@ class CatalogManager {
         btnSave.OnEvent("Click", (*) => SaveExport())
 
         SaveExport() {
+            dlg.Opt("+OwnDialogs")
             name := Trim(edtName.Value)
             if (name == "") {
                 MsgBox("Enter a name for the catalog.", "Export My Catalog", 262208)
@@ -482,9 +496,7 @@ class CatalogManager {
             }
             slots := Map()
             sections := Map()
-            row := 0
-            while (row := lv.GetNext(row, "Checked")) {
-                pick := rows[row]
+            for pick in CatalogManager.CollectCheckedRows(lv, rows) {
                 if pick.HasOwnProp("Slot")
                     slots[pick.Slot] := true
                 else

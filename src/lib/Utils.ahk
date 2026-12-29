@@ -481,7 +481,7 @@ UriEncode(uri) {
     return res
 }
 
-GoogleTranslate(text, targetLang := "ko") {
+GoogleTranslate(text, targetLang := "ko", shouldCancel := "", timeoutMs := 15000) {
     if (Trim(text) == "")
         return ""
     
@@ -490,13 +490,32 @@ GoogleTranslate(text, targetLang := "ko") {
     
     try {
         req := ComObject("WinHttp.WinHttpRequest.5.1")
-        ; Without these the popup can stay disabled indefinitely: the request is
-        ; async and an argument-less WaitForResponse never gives up.
-        req.SetTimeouts(5000, 5000, 5000, 15000)
+        ; Async polling keeps the popup responsive so Cancel/Esc work even when
+        ; a corporate proxy drops or delays the translation endpoint.
+        req.SetTimeouts(5000, 5000, 5000, timeoutMs)
         req.Open("POST", url, true)
         req.SetRequestHeader("Content-Type", "application/x-www-form-urlencoded;charset=utf-8")
         req.Send(body)
-        if !req.WaitForResponse(20)
+        deadline := DllCall("GetTickCount64", "uint64") + timeoutMs
+        ready := false
+        loop {
+            if (IsObject(shouldCancel) && shouldCancel.Call()) {
+                try req.Abort()
+                return ""
+            }
+            if req.WaitForResponse(0) {
+                ready := true
+                break
+            }
+            if (DllCall("GetTickCount64", "uint64") >= deadline)
+                break
+            Sleep(25)
+        }
+        if (!ready && !req.WaitForResponse(0)) {
+            try req.Abort()
+            return ""
+        }
+        if (req.Status != 200)
             return ""
         res := req.ResponseText
         
@@ -671,6 +690,39 @@ ShowCenteredOnMouse(guiObj, options := "") {
     ; WinMove uses physical screen coordinates regardless of DPIScale
     WinMove(centeredPos.X, centeredPos.Y, , , guiObj.Hwnd)
     guiObj.Show(options)
+    if !InStr(options, "NoActivate")
+        BringWindowToFront(guiObj.Hwnd)
+}
+
+; Brings a non-topmost window to the foreground cleanly when opened from the
+; tray or a global hotkey, without leaving WS_EX_TOPMOST stuck on.
+BringWindowToFront(hwnd) {
+    if (!hwnd || !WinExist(hwnd))
+        return
+    try {
+        if (WinActive(hwnd))
+            return
+        exStyle := WinGetExStyle(hwnd)
+        wasTopMost := (exStyle & 0x8) != 0  ; WS_EX_TOPMOST
+        if (!wasTopMost)
+            WinSetAlwaysOnTop(1, hwnd)
+        WinActivate(hwnd)
+        if (!wasTopMost)
+            WinSetAlwaysOnTop(0, hwnd)
+    }
+}
+
+UpdateInlineStatus(statusCtrl, message, isWarning := false) {
+    if (!IsObject(statusCtrl))
+        return
+    stamp := FormatTime(, "HH:mm:ss")
+    muted := IsSet(THEME_MUTED) ? THEME_MUTED : "A0A0A0"
+    color := isWarning ? "FFCC66" : muted
+    cleanMsg := StrReplace(StrReplace(message, "`r`n", " "), "`n", " ")
+    try {
+        statusCtrl.SetFont("s9 c" . color . " norm", "Segoe UI")
+        statusCtrl.Value := stamp . "  " . cleanMsg
+    }
 }
 
 CalculateCenteredWindowPosition(guiWidth, guiHeight, workLeft, workTop, workRight, workBottom) {
@@ -683,8 +735,8 @@ CalculateCenteredWindowPosition(guiWidth, guiHeight, workLeft, workTop, workRigh
 
 UpdateSaveButtonState(buttonCtrl, isDirty) {
     buttonCtrl.Text := isDirty
-        ? "● Save && Apply (Unsaved)"
-        : "💾 Save && Apply"
+        ? "● Save && Apply Hotkeys (Unsaved · Restarts)"
+        : "💾 Save && Apply Hotkeys (Restarts)"
 }
 
 ; Fills a settings list. An empty list shows one greyed-out hint line instead
@@ -803,4 +855,212 @@ PopupUnlockOwner(ownerHwnd) {
     if (DllCall("IsWindowVisible", "ptr", hwnd, "int")) {
         try WinActivate(hwnd)
     }
+}
+
+global g_popupCtrlEnterHandlers := Map()
+global g_popupKeyHooked := false
+global g_popupCtrlEnterHotkeyRegistered := false
+global g_popupCtrlEnterReleaseRegistered := false
+global g_popupCtrlEnterSwallowRegistered := false
+global g_popupCtrlEnterLatched := false
+
+PopupAnyEnterDown() {
+    return GetKeyState("Enter", "P") || GetKeyState("Enter")
+        || GetKeyState("NumpadEnter", "P") || GetKeyState("NumpadEnter")
+}
+
+PopupIsCtrlEnterSwallow(*) {
+    global g_popupCtrlEnterLatched
+    if (!g_popupCtrlEnterLatched)
+        return false
+    if (!PopupAnyEnterDown()) {
+        g_popupCtrlEnterLatched := false
+        return false
+    }
+    try {
+        return (WinGetPID("A") == ProcessExist())
+    }
+    return false
+}
+
+PopupIsCtrlEnterActive(*) {
+    global g_popupCtrlEnterHandlers
+    if (PopupIsCtrlEnterSwallow())
+        return true
+    if (g_popupCtrlEnterHandlers.Count == 0)
+        return false
+    hwnd := WinExist("A")
+    return hwnd && g_popupCtrlEnterHandlers.Has(hwnd)
+}
+
+PopupIsCtrlEnterLatched(*) {
+    global g_popupCtrlEnterLatched
+    return g_popupCtrlEnterLatched
+}
+
+PopupOnCtrlEnterRelease(*) {
+    global g_popupCtrlEnterLatched
+    g_popupCtrlEnterLatched := false
+}
+
+PopupSwallowLatchedEnter(*) {
+    return
+}
+
+PopupDispatchCtrlEnter(hwnd) {
+    global g_popupCtrlEnterHandlers
+    if (!hwnd || !g_popupCtrlEnterHandlers.Has(hwnd))
+        return false
+    if (!DllCall("IsWindowEnabled", "ptr", hwnd, "int"))
+        return false
+    entry := g_popupCtrlEnterHandlers[hwnd]
+    if (entry.Running)
+        return false
+    if (entry.Timer == "") {
+        entry.Timer := PopupRunCtrlEnter.Bind(hwnd)
+        g_popupCtrlEnterHandlers[hwnd] := entry
+    }
+    SetTimer(entry.Timer, -1)
+    return true
+}
+
+PopupRunCtrlEnter(hwnd) {
+    global g_popupCtrlEnterHandlers
+    if (!g_popupCtrlEnterHandlers.Has(hwnd))
+        return
+    entry := g_popupCtrlEnterHandlers[hwnd]
+    if (entry.Running)
+        return
+    if (!WinExist(hwnd) || !DllCall("IsWindowEnabled", "ptr", hwnd, "int"))
+        return
+    entry.Running := true
+    try {
+        entry.Handler.Call()
+    } finally {
+        if (g_popupCtrlEnterHandlers.Has(hwnd))
+            g_popupCtrlEnterHandlers[hwnd].Running := false
+    }
+}
+
+PopupHandleCtrlEnterPress(hwnd) {
+    global g_popupCtrlEnterLatched
+    if (g_popupCtrlEnterLatched)
+        return false
+    g_popupCtrlEnterLatched := true
+    return PopupDispatchCtrlEnter(hwnd)
+}
+
+PopupOnCtrlEnterHotkey(*) {
+    hwnd := WinExist("A")
+    if (!hwnd)
+        return
+    PopupHandleCtrlEnterPress(hwnd)
+}
+
+PopupRegisterCtrlEnter(guiObj, onConfirm) {
+    global g_popupCtrlEnterHandlers, g_popupKeyHooked
+    global g_popupCtrlEnterHotkeyRegistered, g_popupCtrlEnterReleaseRegistered, g_popupCtrlEnterSwallowRegistered
+    if (!IsObject(guiObj))
+        return
+    g_popupCtrlEnterHandlers[guiObj.Hwnd] := { Handler: onConfirm, Timer: "", Running: false }
+    if (!g_popupKeyHooked) {
+        OnMessage(0x0100, PopupOnKeyDown)  ; WM_KEYDOWN
+        g_popupKeyHooked := true
+    }
+    if (!g_popupCtrlEnterHotkeyRegistered) {
+        ; Context-sensitive variant takes precedence over a global Ctrl+Enter
+        ; binding (e.g. if the user assigned Ctrl+Enter as ExitHotkey).
+        HotIf(PopupIsCtrlEnterActive)
+        try {
+            Hotkey("^Enter", PopupOnCtrlEnterHotkey)
+            Hotkey("^NumpadEnter", PopupOnCtrlEnterHotkey)
+            g_popupCtrlEnterHotkeyRegistered := true
+        }
+        HotIf()
+    }
+    if (!g_popupCtrlEnterSwallowRegistered) {
+        ; If Ctrl is released before Enter, swallow remaining Enter repeats in
+        ; our own windows until the key is actually released.
+        HotIf(PopupIsCtrlEnterSwallow)
+        try {
+            Hotkey("*Enter", PopupSwallowLatchedEnter)
+            Hotkey("*NumpadEnter", PopupSwallowLatchedEnter)
+            g_popupCtrlEnterSwallowRegistered := true
+        }
+        HotIf()
+    }
+    if (!g_popupCtrlEnterReleaseRegistered) {
+        HotIf(PopupIsCtrlEnterLatched)
+        try {
+            Hotkey("~*Enter Up", PopupOnCtrlEnterRelease)
+            Hotkey("~*NumpadEnter Up", PopupOnCtrlEnterRelease)
+            g_popupCtrlEnterReleaseRegistered := true
+        }
+        HotIf()
+    }
+}
+
+PopupUnregisterCtrlEnter(hwnd) {
+    global g_popupCtrlEnterHandlers
+    if (hwnd && g_popupCtrlEnterHandlers.Has(hwnd)) {
+        entry := g_popupCtrlEnterHandlers[hwnd]
+        if (entry.Timer != "")
+            SetTimer(entry.Timer, 0)
+        g_popupCtrlEnterHandlers.Delete(hwnd)
+    }
+}
+
+PopupOnKeyDown(wParam, lParam, msg, hwnd) {
+    global g_popupCtrlEnterHandlers, g_popupCtrlEnterLatched
+    if (wParam != 0x0D)  ; VK_RETURN
+        return
+    if (!GetKeyState("Ctrl") || GetKeyState("Shift") || GetKeyState("Alt") || GetKeyState("LWin") || GetKeyState("RWin"))
+        return
+    try {
+        rootHwnd := DllCall("GetAncestor", "ptr", hwnd, "uint", 2, "ptr")  ; GA_ROOT
+        if (!rootHwnd || !g_popupCtrlEnterHandlers.Has(rootHwnd))
+            return
+        ; Always swallow Ctrl+Enter inside a registered popup so auto-repeat
+        ; never leaks into a Default button or inserts newlines in a Multi Edit.
+        if ((lParam & 0x40000000) || g_popupCtrlEnterLatched)
+            return 0
+        PopupHandleCtrlEnterPress(rootHwnd)
+        return 0
+    }
+}
+
+PopupCaptureFocus(ownerHwnd) {
+    if (!ownerHwnd)
+        return 0
+    try {
+        ownerId := Integer(ownerHwnd)
+        if (!WinExist(ownerId))
+            return 0
+        focusedHwnd := ControlGetFocus(ownerId)
+        return focusedHwnd ? Integer(focusedHwnd) : 0
+    } catch {
+        return 0
+    }
+}
+
+PopupRestoreFocus(targets*) {
+    for target in targets {
+        if (IsObject(target)) {
+            try {
+                if (target.Enabled && DllCall("IsWindowVisible", "ptr", target.Hwnd, "int")) {
+                    target.Focus()
+                    return true
+                }
+            }
+        } else if (target) {
+            try {
+                hwnd := Integer(target)
+                if (WinExist(hwnd) && DllCall("IsWindowEnabled", "ptr", hwnd, "int") && DllCall("IsWindowVisible", "ptr", hwnd, "int")) {
+                    ControlFocus(hwnd)
+                    return true
+                }
+            }
+        }
+    }
+    return false
 }

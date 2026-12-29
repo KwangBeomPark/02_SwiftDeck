@@ -102,14 +102,14 @@ AssertNoRepeats(plan, "Defaults")
 
 arrowsMenu := FindCategory(plan, "→  Arrows").Entries
 AssertEqual(arrowsMenu[1].Text . " " . arrowsMenu[1].Name . " " . arrowsMenu[1].Trigger, "→ Right >>", "A hotstring symbol keeps its name and trigger")
-AssertEqual(EmojiEntryLabel(arrowsMenu[1]), "→   Right  [>>]", "Label of a symbol with a trigger")
+AssertEqual(EmojiEntryLabel(arrowsMenu[1]), "→   Right`t>>", "Label of a symbol with a trigger")
 lastArrow := arrowsMenu[arrowsMenu.Length]
 AssertEqual(lastArrow.Text . " " . lastArrow.Trigger, "▼ ", "Built-in extras follow without a trigger")
 AssertEqual(EmojiEntryLabel(lastArrow), "▼   Decrease", "Label of a symbol without a trigger")
 
 numbersMenu := FindCategory(plan, "①  Numbers").Entries
 AssertEqual(numbersMenu.Length, 10, "Numbers lists ① to ⑩ once")
-AssertEqual(EmojiEntryLabel(numbersMenu[10]), "⑩   Ten  [10..]", "⑩ shows its trigger")
+AssertEqual(EmojiEntryLabel(numbersMenu[10]), "⑩   Ten`t10..", "⑩ shows its trigger")
 
 marks := FindCategory(plan, "※  Marks & Checks").Entries
 AssertEqual(marks[1].Text . marks[1].Trigger, "※x.x", "Marks start with the hotstrings")

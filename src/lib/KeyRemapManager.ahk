@@ -12,6 +12,7 @@
 class KeyRemapManager {
     __New(parentGui) {
         this.applyWarning := ""
+        this.applyWarningShort := ""
         ; readOk: the list came from a strict read, so saving it is safe.
         ; lastGood: the list as last known to be on disk.
         this.readOk := false
@@ -53,7 +54,7 @@ class KeyRemapManager {
         guiObj.SetFont("cBlack")
         this.lbItems := guiObj.Add("ListBox", "x" . startX . " y" . (startY + 25) . " w300 h" . listHeight)
 
-        guiObj.SetFont("s9 c888888 norm", "Segoe UI")
+        guiObj.SetFont("s9 c" . THEME_MUTED . " norm", "Segoe UI")
         guiObj.Add("Text", "x" . startX . " y" . (startY + exampleOffset) . " w310 BackgroundTrans", "e.g.) Caps Lock → Left Click")
         guiObj.SetFont("s10 c" . THEME_TEXT . " norm", "Segoe UI")
 
@@ -67,7 +68,7 @@ class KeyRemapManager {
         btnDel := guiObj.Add("Button", "x" . (startX + 310) . " y" . (startY + 105) . " w95 h35", "❌ Delete")
 
         guiObj.SetFont("s9 c" . THEME_MUTED . " norm", "Segoe UI")
-        guiObj.Add("Text", "x" . startX . " y" . (startY + autoSaveOffset) . " w405 Center", "✓ Changes are saved and applied immediately.")
+        this.txtStatus := guiObj.Add("Text", "x" . startX . " y" . (startY + autoSaveOffset) . " w405 Center +0x80", "✓ Changes are saved and applied immediately.")
         guiObj.SetFont("s10 c" . THEME_TEXT . " norm", "Segoe UI")
 
         this.btnAdd := btnAdd
@@ -226,10 +227,15 @@ class KeyRemapManager {
         if (this.isEditingPopup)
             return
         this.isEditingPopup := true
+        prevFocus := PopupCaptureFocus(this.mainHwnd)
         popup := ""
         locked := false
         CleanUpAndClose() {
             this.isEditingPopup := false
+            wasLocked := locked
+            if (popup != "") {
+                try PopupUnregisterCtrlEnter(popup.Hwnd)
+            }
             if (locked) {
                 locked := false
                 PopupUnlockOwner(this.mainHwnd)
@@ -238,11 +244,15 @@ class KeyRemapManager {
                 try popup.Destroy()
                 popup := ""
             }
+            if (wasLocked)
+                PopupRestoreFocus(prevFocus, this.lbItems, this.btnAdd)
         }
         try {
         locked := PopupLockOwner(this.mainHwnd)
-        popup := Gui("+AlwaysOnTop +Owner" . this.mainHwnd . " -MinimizeBox -MaximizeBox", isEdit ? "Modify Key Mapping" : "Add Key Mapping")
+        popup := Gui("+Owner" . this.mainHwnd . " -MinimizeBox -MaximizeBox", isEdit ? "Modify Key Mapping" : "Add Key Mapping")
+        popup.Opt("+OwnDialogs")
         popup.OnEvent("Close", (*) => CleanUpAndClose())
+        popup.OnEvent("Escape", (*) => CleanUpAndClose())
         popup.BackColor := "FFFFFF"
         popup.SetFont("s10 cBlack", "Segoe UI")
 
@@ -284,7 +294,7 @@ class KeyRemapManager {
         }
 
         ; --- From Section ---
-        popup.Add("GroupBox", "x15 y15 w450 h90 cBlack", "② From (Press Key)")
+        popup.Add("GroupBox", "x15 y15 w450 h90 cBlack", "② Source Shortcut (From)")
         popup.Add("Text", "x30 y35 w420 c666666", "Select modifier keys and a base key:")
         chkSrcCtrl := popup.Add("CheckBox", "x30 y60 w50", "Ctrl")
         chkSrcShift := popup.Add("CheckBox", "x85 y60 w55", "Shift")
@@ -293,7 +303,7 @@ class KeyRemapManager {
         cbSrc := popup.Add("ComboBox", "x255 y57 w195", comboList)
 
         ; --- To Section ---
-        popup.Add("GroupBox", "x15 y120 w450 h90 cBlack", "③ To (Remapped Action)")
+        popup.Add("GroupBox", "x15 y120 w450 h90 cBlack", "③ Remapped Action (To)")
         popup.Add("Text", "x30 y140 w420 c666666", "This key combination will be triggered instead:")
         chkDstCtrl := popup.Add("CheckBox", "x30 y165 w50", "Ctrl")
         chkDstShift := popup.Add("CheckBox", "x85 y165 w55", "Shift")
@@ -316,16 +326,19 @@ class KeyRemapManager {
             cbDst.Text := GetDisplayString(dstParsed.BaseKey)
         }
 
-        ; Action buttons
+        ; Action buttons (no Default: Enter while typing in a closed ComboBox
+        ; would immediately save and apply the mapping; use button or Ctrl+Enter).
         popup.SetFont("s10 cWhite bold", "Segoe UI")
         btnConfirm := popup.Add("Button", "x240 y230 w225 h35", isEdit ? "💾 Modify Mapping" : "➕ Add Mapping")
         popup.SetFont("s10 cBlack norm", "Segoe UI")
         btnConfirm.OnEvent("Click", (*) => OnConfirm())
+        PopupRegisterCtrlEnter(popup, (*) => OnConfirm())
 
         btnCancel := popup.Add("Button", "x15 y230 w215 h35", "Cancel")
         btnCancel.OnEvent("Click", (*) => CleanUpAndClose())
 
         OnConfirm() {
+            popup.Opt("+OwnDialogs")
             srcDisp := Trim(cbSrc.Text)
             dstDisp := Trim(cbDst.Text)
             if (srcDisp == "" || dstDisp == "") {
@@ -448,6 +461,7 @@ class KeyRemapManager {
     ; applyWarning for the feedback that follows.
     SaveSettings(showFeedback := true) {
         this.applyWarning := ""
+        this.applyWarningShort := ""
         ; saveConflict: the last save was refused because the file changed.
         this.saveConflict := false
         if !this.readOk {
@@ -477,11 +491,14 @@ class KeyRemapManager {
             }
             this.saveConflict := (err is ConfigChangedError) || (reloaded && this.diskFingerprint !== previousFingerprint)
             this.RefreshList()
-            if (reloaded && this.saveConflict)
+            if (reloaded && this.saveConflict) {
+                UpdateInlineStatus(this.txtStatus, "⚠️ File changed outside — list reloaded", true)
                 ConfigReportChangedOutside()
-            else
+            } else {
+                UpdateInlineStatus(this.txtStatus, "⚠️ Save failed — previous list kept", true)
                 MsgBox("❌ The key mapping change could not be saved and was not applied.`n`nError: " . err.Message,
                     "Save Failed", 262160)
+            }
             return false
         }
         ; What the file now holds, from the copy that became it: reading the
@@ -495,14 +512,17 @@ class KeyRemapManager {
             failedItems := LoadKeyRemaps(false)
         } catch Error as err {
             this.applyWarning := "⚠️ Saved, but not active until SwiftDeck is reloaded"
+            this.applyWarningShort := "⚠️ Saved — reload SwiftDeck to activate"
             MsgBox("⚠️ The key mapping was saved, but the running app could not activate it.`n`n"
                 . "Reload SwiftDeck to apply the saved change.`n`nError: " . err.Message,
                 "Apply Failed", 262160)
             return true
         }
-        if (failedItems.Length > 0)
+        if (failedItems.Length > 0) {
             this.applyWarning := "⚠️ Saved, but " . failedItems.Length . " key mapping(s) could not be activated: "
                 . FormatShortList(failedItems)
+            this.applyWarningShort := "⚠️ Saved — " . failedItems.Length . " key mapping(s) could not be activated"
+        }
 
         if (overwroteWarning != "")
             MsgBox("⚠️ " . overwroteWarning, "Saved (Backup Preserved)", 262192)
@@ -514,9 +534,14 @@ class KeyRemapManager {
     ; Callers pass the success wording. A problem found by the save just made
     ; replaces it, so the message never calls a mapping active that is not.
     ShowAutoSaveFeedback(message := "✅ Saved and applied") {
-        if (this.applyWarning != "")
+        if (this.applyWarning != "") {
+            if this.HasOwnProp("txtStatus")
+                UpdateInlineStatus(this.txtStatus, this.applyWarningShort != "" ? this.applyWarningShort : this.applyWarning, true)
             ShowFeedbackToolTip(this.applyWarning, 5000)
-        else
+        } else {
+            if this.HasOwnProp("txtStatus")
+                UpdateInlineStatus(this.txtStatus, message, false)
             ShowFeedbackToolTip(message)
+        }
     }
 }

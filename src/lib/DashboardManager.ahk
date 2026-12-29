@@ -34,7 +34,7 @@ class DashboardManager {
         ; Above the size the screen can hold, the part that falls off the
         ; bottom — Factory Reset, backup and restore — could not be scrolled
         ; or dragged back into view, so that case still opts out of scaling.
-        this.hGui := Gui("+AlwaysOnTop +OwnDialogs" . GetFittingGuiOptions(514, 550),
+        this.hGui := Gui("+OwnDialogs" . GetFittingGuiOptions(514, 550),
             "SwiftDeck App Settings")
         ApplyTheme(this.hGui, "SwiftDeck", "")
         this.hGui.OnEvent("Close", ObjBindMethod(this, "HandleClose"))

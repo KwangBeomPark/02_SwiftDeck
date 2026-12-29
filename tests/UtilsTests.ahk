@@ -342,4 +342,79 @@ AssertTrue(ArrayContains(["a", "b"], "b"), "ArrayContains finds matching element
 AssertEqual(ArrayContains(["a", "b"], "B"), false, "ArrayContains uses case-sensitive == matching")
 AssertEqual(ArrayContains(["a", "b"], "c"), false, "ArrayContains returns false when missing")
 
+; --- Save button label and popup keyboard/focus helpers ---
+btnGui := Gui()
+testBtn := btnGui.Add("Button", , "Initial")
+UpdateSaveButtonState(testBtn, false)
+AssertEqual(testBtn.Text, "💾 Save && Apply Hotkeys (Restarts)", "Clean save button clarifies hotkey restart")
+UpdateSaveButtonState(testBtn, true)
+AssertEqual(testBtn.Text, "● Save && Apply Hotkeys (Unsaved · Restarts)", "Dirty save button clarifies unsaved hotkey restart")
+
+disabledBtn := btnGui.Add("Button", "Disabled", "Disabled")
+enabledBtn := btnGui.Add("Button", , "Enabled")
+AssertEqual(PopupRestoreFocus(disabledBtn, enabledBtn), false, "PopupRestoreFocus skips hidden controls")
+btnGui.Show("Hide w200 h100")
+btnGui.Show("NoActivate x-32000 y-32000 w200 h100")
+AssertEqual(PopupRestoreFocus(disabledBtn, enabledBtn), true, "PopupRestoreFocus skips disabled controls and focuses visible enabled one")
+AssertEqual(PopupRestoreFocus(disabledBtn), false, "PopupRestoreFocus returns false when none is enabled")
+
+state := { Count: 0, ReentryAttempted: false }
+PopupRegisterCtrlEnter(btnGui, (*) => (state.Count++))
+AssertTrue(g_popupCtrlEnterHandlers.Has(btnGui.Hwnd), "PopupRegisterCtrlEnter stores window handler")
+
+; 1) Normal dispatch invokes the handler once via timer.
+AssertEqual(PopupDispatchCtrlEnter(btnGui.Hwnd), true, "PopupDispatchCtrlEnter accepts an enabled registered popup")
+Sleep(50)
+AssertEqual(state.Count, 1, "PopupDispatchCtrlEnter invokes the registered handler once")
+
+; 2) Unregistering cancels a pending timer before it runs.
+state.Count := 0
+AssertEqual(PopupDispatchCtrlEnter(btnGui.Hwnd), true, "PopupDispatchCtrlEnter schedules before unregister")
+PopupUnregisterCtrlEnter(btnGui.Hwnd)
+AssertEqual(g_popupCtrlEnterHandlers.Has(btnGui.Hwnd), false, "PopupUnregisterCtrlEnter removes window handler")
+Sleep(50)
+AssertEqual(state.Count, 0, "PopupUnregisterCtrlEnter cancels a pending Ctrl+Enter timer")
+
+; 3) Disabled popup refuses dispatch.
+PopupRegisterCtrlEnter(btnGui, (*) => (state.Count++))
+WinSetEnabled(0, btnGui.Hwnd)
+AssertEqual(PopupDispatchCtrlEnter(btnGui.Hwnd), false, "PopupDispatchCtrlEnter rejects a disabled popup")
+WinSetEnabled(1, btnGui.Hwnd)
+Sleep(50)
+AssertEqual(state.Count, 0, "Disabled popup never invokes its handler")
+
+; 4) Repeat press latch suppresses repeats until Enter is released.
+PopupOnCtrlEnterRelease()
+AssertEqual(PopupHandleCtrlEnterPress(btnGui.Hwnd), true, "First Ctrl+Enter press dispatches")
+AssertEqual(PopupHandleCtrlEnterPress(btnGui.Hwnd), false, "Repeated Ctrl+Enter press while latched is ignored")
+Sleep(50)
+AssertEqual(state.Count, 1, "Latched repeat invokes handler only once")
+PopupOnCtrlEnterRelease()
+AssertEqual(PopupHandleCtrlEnterPress(btnGui.Hwnd), true, "Ctrl+Enter dispatches again after release")
+PopupOnCtrlEnterRelease()
+Sleep(50)
+AssertEqual(state.Count, 2, "Handler runs again after key release")
+
+; 5) Re-entrancy guard blocks nested execution while handler is running.
+state.Count := 0
+ReentryHandler(*) {
+    state.Count++
+    if (!state.ReentryAttempted) {
+        state.ReentryAttempted := true
+        PopupRunCtrlEnter(btnGui.Hwnd)
+    }
+}
+PopupRegisterCtrlEnter(btnGui, ReentryHandler)
+PopupRunCtrlEnter(btnGui.Hwnd)
+AssertEqual(state.Count, 1, "PopupRunCtrlEnter blocks re-entrant invocation while running")
+PopupUnregisterCtrlEnter(btnGui.Hwnd)
+
+statusTxt := btnGui.Add("Text", "w300", "Initial")
+UpdateInlineStatus(statusTxt, "Saved`nline2", false)
+AssertTrue(RegExMatch(statusTxt.Value, "^\d{2}:\d{2}:\d{2}  Saved line2$") > 0, "UpdateInlineStatus prepends timestamp and collapses newlines")
+UpdateInlineStatus(statusTxt, "Warning message", true)
+AssertTrue(InStr(statusTxt.Value, "Warning message") > 0, "UpdateInlineStatus updates text in warning mode")
+
+btnGui.Destroy()
+
 TestsPassed("Utils")

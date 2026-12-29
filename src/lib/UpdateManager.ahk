@@ -21,6 +21,8 @@ class UpdateManager {
     static UiRefreshCallback := ""
     static PreUpdateCallback := ""
     static PendingCompletion := ""
+    static IsChecking := false
+    static IsUpdating := false
 
     static Initialize(currentVersion) {
         this.CurrentVersion := this.NormalizeReleaseTag(currentVersion)
@@ -175,52 +177,62 @@ class UpdateManager {
     }
 
     static CheckForUpdates(showFeedback := false) {
-        currentVersion := this.RequireCurrentVersion()
-        previousState := this.State
-
-        this.State := {
-            Status: "checking",
-            LatestVersion: this.State.LatestVersion,
-            ReleaseUrl: this.State.ReleaseUrl,
-            ErrorMessage: ""
+        if (this.IsChecking) {
+            if (showFeedback)
+                ShowFeedbackToolTip("Already checking for updates…", 2000)
+            return this.State
         }
-        this.NotifyUi()
-
+        this.IsChecking := true
         try {
-            jsonText := this.HttpGetText(this.GetLatestReleaseApiUrl(), "application/vnd.github+json")
-            release := this.ParseLatestReleaseJson(jsonText)
-            status := this.ClassifyVersion(release.Version, currentVersion)
+            currentVersion := this.RequireCurrentVersion()
+            previousState := this.State
+
             this.State := {
-                Status: status,
-                LatestVersion: release.Version,
-                ReleaseUrl: release.ReleaseUrl,
+                Status: "checking",
+                LatestVersion: this.State.LatestVersion,
+                ReleaseUrl: this.State.ReleaseUrl,
                 ErrorMessage: ""
             }
-            this.SaveSuccessfulCheck()
-            if (status == "available")
-                this.NotifyAvailableVersionOnce(release.Version)
-        } catch Error as err {
-            if (previousState.LatestVersion != "") {
+            this.NotifyUi()
+
+            try {
+                jsonText := this.HttpGetText(this.GetLatestReleaseApiUrl(), "application/vnd.github+json")
+                release := this.ParseLatestReleaseJson(jsonText)
+                status := this.ClassifyVersion(release.Version, currentVersion)
                 this.State := {
-                    Status: previousState.Status,
-                    LatestVersion: previousState.LatestVersion,
-                    ReleaseUrl: previousState.ReleaseUrl,
-                    ErrorMessage: err.Message
+                    Status: status,
+                    LatestVersion: release.Version,
+                    ReleaseUrl: release.ReleaseUrl,
+                    ErrorMessage: ""
                 }
-            } else {
-                this.State := {
-                    Status: "error",
-                    LatestVersion: "",
-                    ReleaseUrl: "",
-                    ErrorMessage: err.Message
+                this.SaveSuccessfulCheck()
+                if (status == "available")
+                    this.NotifyAvailableVersionOnce(release.Version)
+            } catch Error as err {
+                if (previousState.LatestVersion != "") {
+                    this.State := {
+                        Status: previousState.Status,
+                        LatestVersion: previousState.LatestVersion,
+                        ReleaseUrl: previousState.ReleaseUrl,
+                        ErrorMessage: err.Message
+                    }
+                } else {
+                    this.State := {
+                        Status: "error",
+                        LatestVersion: "",
+                        ReleaseUrl: "",
+                        ErrorMessage: err.Message
+                    }
                 }
             }
-        }
 
-        this.NotifyUi()
-        if showFeedback
-            this.ShowCheckResult()
-        return this.State
+            this.NotifyUi()
+            if showFeedback
+                this.ShowCheckResult()
+            return this.State
+        } finally {
+            this.IsChecking := false
+        }
     }
 
     static GetStatusText() {
@@ -263,13 +275,28 @@ class UpdateManager {
         }
     }
 
-    static HttpGetText(url, acceptHeader := "text/plain") {
+    static HttpGetText(url, acceptHeader := "text/plain", timeoutMs := 15000) {
         req := ComObject("WinHttp.WinHttpRequest.5.1")
-        req.SetTimeouts(5000, 5000, 5000, 15000)
-        req.Open("GET", url, false)
+        req.SetTimeouts(5000, 5000, 5000, timeoutMs)
+        req.Open("GET", url, true)
         req.SetRequestHeader("Accept", acceptHeader)
         req.SetRequestHeader("User-Agent", "SwiftDeck-UpdateChecker")
         req.Send()
+        deadline := DllCall("GetTickCount64", "uint64") + timeoutMs
+        ready := false
+        loop {
+            if req.WaitForResponse(0) {
+                ready := true
+                break
+            }
+            if (DllCall("GetTickCount64", "uint64") >= deadline)
+                break
+            Sleep(25)
+        }
+        if (!ready && !req.WaitForResponse(0)) {
+            try req.Abort()
+            throw Error("Request timed out.")
+        }
         if (req.Status != 200)
             throw Error("GitHub returned HTTP " . req.Status . ".")
         return req.ResponseText
@@ -375,6 +402,19 @@ class UpdateManager {
     }
 
     static BeginUpdate() {
+        if (this.IsUpdating) {
+            ShowFeedbackToolTip("An update is already in progress…", 2000)
+            return false
+        }
+        this.IsUpdating := true
+        try {
+            return this._RunBeginUpdate()
+        } finally {
+            this.IsUpdating := false
+        }
+    }
+
+    static _RunBeginUpdate() {
         state := this.State
         if (state.Status != "available") {
             state := this.CheckForUpdates(true)

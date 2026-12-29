@@ -12,7 +12,7 @@
 ; --- Theme Constants ---
 global THEME_BG := "1E1E1E"
 global THEME_PANEL := "2D2D30"
-global THEME_ACCENT := "007ACC"
+global THEME_ACCENT := "4DA6FF"
 global THEME_TEXT := "FFFFFF"
 global THEME_MUTED := "A0A0A0"
 

@@ -299,10 +299,16 @@ $manualTokens = @(
     @{
         2 = '[Folders]|[Prompts]'; 3 = '[New]|[Edit]|[Delete]'; 4 = '[Prompts]'; 5 = '{Clipboard}|{Date}|{Time}'
         6 = '[Hotstrings]|[Key Remap]'; 7 = '[Hotstrings]'; 8 = '[Key Remap]'; 9 = '[General]'
-        11 = 'Numpad 0~9|Standard 0~9|[Save & Apply]'; 13 = 'Folders|Prompts|Hotstrings|Key Remap'; 14 = 'General|[Save & Apply]'
+        11 = 'Numpad 0~9|Standard 0~9|[Save & Apply Hotkeys (Restarts)]'; 13 = 'Folders|Prompts|Hotstrings|Key Remap'; 14 = 'General|[Save & Apply Hotkeys (Restarts)]'
         15 = '[Backup Saved]'; 16 = '[Catalog]'; 17 = '[Export mine]|[Save as file...]'; 18 = '[Import]|[Add checked to mine]'
     }
 )
+# Keep General Save button label synchronized with the in-app manual token.
+$expectedSaveButtonLabel = 'Save && Apply Hotkeys (Restarts)'
+$utilsText = [IO.File]::ReadAllText((Join-Path $repoRoot 'src\lib\Utils.ahk'), [Text.Encoding]::UTF8)
+$prefText = [IO.File]::ReadAllText((Join-Path $repoRoot 'src\lib\PreferencesManager.ahk'), [Text.Encoding]::UTF8)
+Assert-Project ($utilsText.Contains($expectedSaveButtonLabel)) "src\lib\Utils.ahk UpdateSaveButtonState must match the manual button name ($expectedSaveButtonLabel)."
+Assert-Project ($prefText.Contains($expectedSaveButtonLabel)) "src\lib\PreferencesManager.ahk btnSave must match the manual button name ($expectedSaveButtonLabel)."
 $manualBody = [regex]::Match($manualText, '(?s)\n    GetManualTexts\(langCode\) \{\n(.*?)\n    \}\n').Groups[1].Value
 # Reading one branch at a time keeps a broken text from borrowing the next language's.
 # Element 0 is empty; after it, language and branch alternate.
