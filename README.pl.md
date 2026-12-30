@@ -32,7 +32,7 @@ W codziennej pracy biurowej i przy raportowaniu pracownicy wielokrotnie przechod
 
 ## Główne funkcje
 
-- **📂 Szybka nawigacja do folderów**: Otwieraj najczęściej używane foldery, foldery z plikami pobranymi z ERP, foldery dokumentacji miesięcznej i udostępnione dyski sieciowe z menu otwieranego skrótem klawiszowym. Obsługuje przeglądanie podfolderów do 2 poziomów z inteligentnym buforowaniem (cache).
+- **📂 Szybka nawigacja do folderów**: Otwieraj najczęściej używane foldery, foldery z plikami pobranymi z ERP, foldery dokumentacji miesięcznej i udostępnione dyski sieciowe z menu otwieranego skrótem klawiszowym. Obsługuje przeglądanie podfolderów do 2 poziomów z inteligentnym buforowaniem (cache). Wolny lub odłączony dysk sieciowy nie opóźnia otwarcia menu.
 - **⌨️ Automatyzacja tekstu, promptów i SQL**: Wprowadzaj długie bloki tekstu, zapytania SQL, prompty AI lub sekwencje klawiszy sterujących, takie jak `{Enter}`, `{Tab}`, `{Wait:500}`, `{Ctrl+S}`. Przy uruchomieniu promptu `{Clipboard}`, `{Date}` i `{Time}` są zastępowane skopiowanym tekstem, dzisiejszą datą i bieżącą godziną.
 - **📋 Podręczne menu promptów**: Naciśnij `Shift + Win + Spacja`, aby natychmiast wyświetlić wszystkie zapisane prompty w menu podręcznym przy kursorze myszy — bez konieczności pamiętania numerów slotów. Slotom można też nadawać nazwy.
 - **✏️ Skróty tekstowe (Hotstrings)**: Rozwijaj krótkie zdefiniowane skróty w pełne szablony e-mail, formułki raportowe, symbole lub standardowe komunikaty natychmiast po naciśnięciu spacji lub klawisza Enter. Skrót można też ustawić tak, aby rozwijał się bezpośrednio po innych literach.
@@ -160,13 +160,13 @@ Pliki binarne wydań należy przesyłać do GitHub Releases, a nie zapisywać w 
 
 ### Co jest na kartach ustawień
 
-✔ **Folders**: Zarządzaj ścieżkami często używanych folderów i szybko do nich przechodź. Podfoldery można przeglądać do 2 poziomów w głąb.<br>
+✔ **Folders**: Zarządzaj ścieżkami często używanych folderów i szybko do nich przechodź. Podfoldery można przeglądać do 2 poziomów w głąb. Folder sieciowy w menu `F1` pokazuje najpierw **Load subfolders (network)…**; wybierz tę pozycję, aby wczytać podfoldery. Gdy później się zmienią, wybierz **Refresh subfolders**.<br>
 ✔ **Prompts**: Wstawiaj powtarzalne teksty i uruchamiaj makra z poleceniami takimi jak `{Wait:500}` (czekaj pół sekundy) oraz klawiszami, np. `{Enter}` i `{Tab}`. Obsługuje `{Ctrl+S}`, `{Alt+Tab}` i inne kombinacje klawiszy oraz `{Clipboard}`, `{Date}` i `{Time}` dla wartości, które się zmieniają.<br>
 ✔ **Hotstrings**: Zapisuj skróty tekstowe, które rozwijają się od razu po naciśnięciu spacji lub klawisza Enter.<br>
 ✔ **Key Remap**: Przypisuj klawiszom fizycznym bardziej przydatne skróty lub kliknięcia myszy.<br>
 ✔ **📚 Catalog**: Przycisk u góry okna ustawień. Eksportuj prompty i skróty tekstowe do pliku albo wybierz pozycje z otrzymanego pliku.<br>
 ✔ **General**: Skróty klawiszowe, automatyczne uruchamianie wraz z systemem Windows, folder ustawień, kopie zapasowe zapisanych ustawień, przywracanie i reset do ustawień fabrycznych.<br>
-✔ Zmiany w **Folders**, **Prompts**, **Hotstrings** i **Key Remap** są zapisywane i stosowane od razu po każdej zatwierdzonej czynności. Tylko **General** ma przycisk **Save & Apply**, ponieważ skróty zmienia się tam razem. Jeśli zamkniesz okno lub program z niezapisanymi zmianami w General, możesz wybrać **Save All**, **Discard** albo **Keep Editing**.
+✔ Zmiany w **Folders**, **Prompts**, **Hotstrings** i **Key Remap** są zapisywane i stosowane od razu po każdej zatwierdzonej czynności. Skróty na karcie **General** zmienia się razem, więc zapisz je przyciskiem **Save & Apply Hotkeys (Restarts)**; SwiftDeck uruchamia się wtedy ponownie. Jeśli zamkniesz okno lub program z niezapisanymi zmianami w General, możesz wybrać **Save All**, **Discard** albo **Keep Editing**.
 
 > Wbudowaną instrukcję otworzysz przez **App Settings → Manual**. Lista skrótów w instrukcji powstaje na podstawie ustawień aktywnych na Twoim komputerze, a przy ponownym otwarciu instrukcja wyświetla się w ostatnio wybranym języku.
 

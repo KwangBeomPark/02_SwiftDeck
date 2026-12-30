@@ -309,6 +309,30 @@ $utilsText = [IO.File]::ReadAllText((Join-Path $repoRoot 'src\lib\Utils.ahk'), [
 $prefText = [IO.File]::ReadAllText((Join-Path $repoRoot 'src\lib\PreferencesManager.ahk'), [Text.Encoding]::UTF8)
 Assert-Project ($utilsText.Contains($expectedSaveButtonLabel)) "src\lib\Utils.ahk UpdateSaveButtonState must match the manual button name ($expectedSaveButtonLabel)."
 Assert-Project ($prefText.Contains($expectedSaveButtonLabel)) "src\lib\PreferencesManager.ahk btnSave must match the manual button name ($expectedSaveButtonLabel)."
+# The README names these buttons too; compare them with the labels in the source so a renamed button is noticed.
+$folderMenuText = [IO.File]::ReadAllText((Join-Path $repoRoot 'src\lib\FolderMenu.ahk'), [Text.Encoding]::UTF8)
+$folderMenuLabels = @([regex]::Matches($folderMenuText, 'UniqueMenuLabel\("((?:Load|Refresh) subfolders[^"]*)"') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+Assert-Project (($folderMenuLabels -replace ' .*$' -join ',') -eq 'Load,Refresh') "Expected the Load and Refresh subfolders menu labels in src\lib\FolderMenu.ahk, found: $($folderMenuLabels -join ', ')."
+foreach ($readme in 'README.md', 'README.ko.md', 'README.pl.md') {
+    $readmeText = [IO.File]::ReadAllText((Join-Path $repoRoot $readme), [Text.Encoding]::UTF8)
+    foreach ($label in @($expectedSaveButtonLabel.Replace('&&', '&')) + $folderMenuLabels) {
+        Assert-Project ($readmeText.Contains("**$label**")) "$readme does not name the button **$label** as the app shows it."
+    }
+}
+# The one-page slide has less room, so it may leave out the part in brackets.
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+foreach ($lang in 'en', 'ko', 'pl') {
+    $zip = [IO.Compression.ZipFile]::OpenRead((Join-Path $repoRoot "docs\manual\SwiftDeck_Manual.$lang.pptx"))
+    try {
+        $reader = New-Object IO.StreamReader($zip.GetEntry('ppt/slides/slide1.xml').Open(), [Text.Encoding]::UTF8)
+        try { $slideXml = $reader.ReadToEnd() } finally { $reader.Dispose() }
+    } finally { $zip.Dispose() }
+    $slideText = [Net.WebUtility]::HtmlDecode((@([regex]::Matches($slideXml, '<a:t>([^<]*)</a:t>|</a:p>') | ForEach-Object { if ($_.Value -eq '</a:p>') { "`n" } else { $_.Groups[1].Value } }) -join ''))
+    foreach ($label in $expectedSaveButtonLabel.Replace('&&', '&'), @($folderMenuLabels -like 'Load*')) {
+        $shortLabel = ($label -replace '\s*\(.*$', '')
+        Assert-Project ($slideText.Contains($shortLabel)) "docs\manual\SwiftDeck_Manual.$lang.pptx slide 1 does not mention '$shortLabel' as the app shows it."
+    }
+}
 $manualBody = [regex]::Match($manualText, '(?s)\n    GetManualTexts\(langCode\) \{\n(.*?)\n    \}\n').Groups[1].Value
 # Reading one branch at a time keeps a broken text from borrowing the next language's.
 # Element 0 is empty; after it, language and branch alternate.

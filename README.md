@@ -32,7 +32,7 @@ In daily office administration and reporting, workers repeatedly navigate deep n
 
 ## Core Features
 
-- **📂 1-Click Folder Navigation**: Open frequently used folders, ERP download paths, monthly evidence folders, and shared network drives from a hotkey menu. Supports subfolder browsing up to 2 levels deep with an intelligent cache.
+- **📂 1-Click Folder Navigation**: Open frequently used folders, ERP download paths, monthly evidence folders, and shared network drives from a hotkey menu. Supports subfolder browsing up to 2 levels deep with an intelligent cache. A slow or disconnected network drive does not hold up the menu.
 - **⌨️ Prompt & SQL Text Automation**: Run long text blocks, SQL queries, AI prompts, or control-key sequences such as `{Enter}`, `{Tab}`, `{Wait:500}`, and `{Ctrl+S}`. `{Clipboard}`, `{Date}`, and `{Time}` become the copied text, today's date, and the current time when the prompt runs.
 - **📋 Quick Prompt Popup Menu**: Press `Shift + Win + Space` to instantly display all registered prompts in a popup menu at your mouse cursor position — no need to remember individual slot numbers. Slots can also be named.
 - **✏️ Hotstrings**: Expand short abbreviations into full email templates, reporting phrases, symbols, or standard messages instantly after a space or Enter key. An abbreviation can also be set to expand right after other letters.
@@ -162,13 +162,13 @@ Release binaries should be uploaded to GitHub Releases, not committed to the rep
 
 ### What Each Settings Tab Does
 
-✔ **Folders**: Manage and quick-jump to frequently used folder paths. Subfolders are browsable up to 2 levels deep.  
+✔ **Folders**: Manage and quick-jump to frequently used folder paths. Subfolders are browsable up to 2 levels deep. A network folder in the `F1` menu first shows **Load subfolders (network)…**; choose it to list the subfolders. If they change later, choose **Refresh subfolders**.  
 ✔ **Prompts**: Execute repetitive text strings and control-key macros such as `{Wait:500}` (wait half a second), `{Enter}`, and `{Tab}`. Supports `{Ctrl+S}`, `{Alt+Tab}`, and other shortcut combos, and `{Clipboard}`, `{Date}`, and `{Time}` for values that change.  
 ✔ **Hotstrings**: Register text abbreviations for instant auto-completion triggered by a space or Enter key.  
 ✔ **Key Remap**: Map physical keys to more useful shortcuts or mouse clicks.  
 ✔ **📚 Catalog**: The button at the top of the settings window. Export prompts and hotstrings to a file, or pick items from a file you received.  
 ✔ **General**: Manage hotkeys, Windows startup, the settings folder, saved-setting backups, restore, and factory reset.<br>
-✔ Changes in **Folders**, **Prompts**, **Hotstrings**, and **Key Remap** are saved and applied immediately after each confirmed action. Only **General** keeps **Save & Apply** because its hotkey values are edited as a set. Closing or exiting with pending General changes offers **Save All**, **Discard**, or **Keep Editing**.
+✔ Changes in **Folders**, **Prompts**, **Hotstrings**, and **Key Remap** are saved and applied immediately after each confirmed action. Hotkeys in **General** are edited as a set, so save them with **Save & Apply Hotkeys (Restarts)**; SwiftDeck restarts to apply them. Closing or exiting with pending General changes offers **Save All**, **Discard**, or **Keep Editing**.
 
 > Open **App Settings → Manual** for the built-in guide. Its shortcut summary is generated from the settings currently active on your PC, and the last selected manual language is restored the next time you open it.
 
